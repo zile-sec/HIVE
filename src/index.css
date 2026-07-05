@@ -1,0 +1,241 @@
+@import url('https://fonts.googleapis.com/css2?family=Playfair+Display:wght@600;700;800;900&family=DM+Sans:wght@400;500;600;700&display=swap');
+@import 'maplibre-gl/dist/maplibre-gl.css';
+
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+  :root {
+    --background: 39 100% 97%;
+    --foreground: 220 55% 13%;
+
+    --card: 0 0% 100%;
+    --card-foreground: 220 55% 13%;
+
+    --popover: 0 0% 100%;
+    --popover-foreground: 220 55% 13%;
+
+    --primary: 38 73% 40%;
+    --primary-foreground: 39 100% 97%;
+
+    --secondary: 39 50% 94%;
+    --secondary-foreground: 220 55% 13%;
+
+    --muted: 39 30% 92%;
+    --muted-foreground: 220 20% 46%;
+
+    --accent: 38 73% 40%;
+    --accent-foreground: 39 100% 97%;
+
+    --destructive: 0 84% 60%;
+    --destructive-foreground: 0 0% 100%;
+
+    --border: 38 40% 85%;
+    --input: 38 40% 85%;
+    --ring: 38 73% 40%;
+
+    --radius: 0.75rem;
+
+    --gold: 38 73% 40%;
+    --gold-light: 38 80% 60%;
+    --gold-glow: 38 90% 70%;
+    --navy: 220 55% 13%;
+    --ivory: 39 100% 97%;
+
+    --gradient-gold-black: linear-gradient(135deg, hsl(38, 73%, 40%) 0%, hsl(0, 0%, 0%) 100%);
+
+    --sidebar-background: 0 0% 98%;
+    --sidebar-foreground: 240 5.3% 26.1%;
+    --sidebar-primary: 240 5.9% 10%;
+    --sidebar-primary-foreground: 0 0% 98%;
+    --sidebar-accent: 240 4.8% 95.9%;
+    --sidebar-accent-foreground: 240 5.9% 10%;
+    --sidebar-border: 220 13% 91%;
+    --sidebar-ring: 217.2 91.2% 59.8%;
+  }
+
+  .dark {
+    --background: 220 55% 8%;
+    --foreground: 39 100% 97%;
+    --card: 220 50% 12%;
+    --card-foreground: 39 100% 97%;
+    --popover: 220 50% 12%;
+    --popover-foreground: 39 100% 97%;
+    --primary: 38 73% 40%;
+    --primary-foreground: 39 100% 97%;
+    --secondary: 220 40% 18%;
+    --secondary-foreground: 39 100% 97%;
+    --muted: 220 30% 20%;
+    --muted-foreground: 220 15% 60%;
+    --accent: 38 73% 40%;
+    --accent-foreground: 39 100% 97%;
+    --destructive: 0 62.8% 30.6%;
+    --destructive-foreground: 0 0% 100%;
+    --border: 220 30% 22%;
+    --input: 220 30% 22%;
+    --ring: 38 73% 40%;
+    --sidebar-background: 240 5.9% 10%;
+    --sidebar-foreground: 240 4.8% 95.9%;
+    --sidebar-primary: 224.3 76.3% 48%;
+    --sidebar-primary-foreground: 0 0% 100%;
+    --sidebar-accent: 240 3.7% 15.9%;
+    --sidebar-accent-foreground: 240 4.8% 95.9%;
+    --sidebar-border: 240 3.7% 15.9%;
+    --sidebar-ring: 217.2 91.2% 59.8%;
+  }
+}
+
+@layer base {
+  * {
+    @apply border-border;
+  }
+  body {
+    @apply bg-background text-foreground font-body;
+  }
+  h1, h2, h3, h4, h5, h6 {
+    @apply font-display;
+  }
+}
+
+/* GigRadar animations */
+@keyframes slideInFromBottom {
+  from {
+    transform: translateY(100%);
+    opacity: 0;
+  }
+  to {
+    transform: translateY(0);
+    opacity: 1;
+  }
+}
+
+@keyframes fadeIn {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+@keyframes slideInFromLeft {
+  from {
+    transform: translateX(-100%);
+    opacity: 0;
+  }
+  to {
+    transform: translateX(0);
+    opacity: 1;
+  }
+}
+
+@keyframes slideInFromTop {
+  from {
+    transform: translateY(-20px);
+    opacity: 0;
+  }
+  to {
+    transform: translateY(0);
+    opacity: 1;
+  }
+}
+
+@layer utilities {
+  .animate-in {
+    animation: fadeIn 0.3s ease-out;
+  }
+
+  .slide-in-from-bottom-5 {
+    animation: slideInFromBottom 0.4s ease-out;
+  }
+
+  .slide-in-from-left {
+    animation: slideInFromLeft 0.3s ease-out;
+  }
+
+  .slide-in-from-top {
+    animation: slideInFromTop 0.3s ease-out;
+  }
+}
+
+@layer components {
+  .btn-gold {
+    background: linear-gradient(135deg, #B37C1C 0%, #000000 100%);
+    @apply text-white font-black tracking-wide px-8 py-3 rounded-lg transition-all duration-200 hover:shadow-lg active:scale-95 shadow-lg;
+  }
+
+  .glass-card {
+    @apply bg-white/70 backdrop-blur-md border border-border/20 rounded-xl shadow-sm;
+  }
+
+  .glass-header {
+    @apply bg-background/80 backdrop-blur-md border-b border-border/20;
+  }
+
+  .glass-ivory {
+    background: linear-gradient(135deg, hsla(39, 100%, 97%, 0.7) 0%, hsla(0, 0%, 100%, 0.5) 100%);
+    @apply backdrop-blur-xl border border-border/30 rounded-2xl shadow-2xl;
+  }
+
+  .text-gold {
+    color: hsl(var(--gold));
+  }
+
+  .border-gold {
+    border-color: hsl(var(--gold));
+  }
+
+  .bg-gold {
+    background-color: hsl(var(--gold));
+  }
+
+  .glow-gold {
+    box-shadow: 0 0 20px hsla(38, 73%, 40%, 0.4), 0 0 40px hsla(38, 73%, 40%, 0.2);
+  }
+
+  .scrollbar-hide {
+    -ms-overflow-style: none;
+    scrollbar-width: none;
+  }
+  .scrollbar-hide::-webkit-scrollbar {
+    display: none;
+  }
+
+  .custom-scrollbar {
+    -ms-overflow-style: none;
+    scrollbar-width: thin;
+    scrollbar-color: rgba(179, 124, 28, 0.3) transparent;
+  }
+  .custom-scrollbar::-webkit-scrollbar {
+    height: 6px;
+  }
+  .custom-scrollbar::-webkit-scrollbar-track {
+    background: transparent;
+  }
+  .custom-scrollbar::-webkit-scrollbar-thumb {
+    background: rgba(179, 124, 28, 0.3);
+    border-radius: 3px;
+  }
+  .custom-scrollbar::-webkit-scrollbar-thumb:hover {
+    background: rgba(179, 124, 28, 0.5);
+  }
+
+  @keyframes pulse-gold {
+    0%, 100% { box-shadow: 0 0 15px hsla(38, 73%, 40%, 0.4); }
+    50% { box-shadow: 0 0 30px hsla(38, 73%, 40%, 0.7), 0 0 50px hsla(38, 73%, 40%, 0.3); }
+  }
+
+  .animate-pulse-gold {
+    animation: pulse-gold 2s ease-in-out infinite;
+  }
+
+  @keyframes pulse {
+    0%, 100% {
+      opacity: 1;
+    }
+    50% {
+      opacity: 0.6;
+    }
+  }
+}
