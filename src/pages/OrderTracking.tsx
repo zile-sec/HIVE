@@ -14,12 +14,21 @@ import { MapRef, Source, Layer } from "react-map-gl";
 import { mapboxRoutingService } from "@/services/mapboxRoutingService";
 
 type Order = Database["public"]["Tables"]["orders"]["Row"];
-type Runner = Database["public"]["Tables"]["runners"]["Row"];
+type Courier = Database["public"]["Tables"]["couriers"]["Row"];
 type HiveNode = Database["public"]["Tables"]["hive_nodes"]["Row"];
+
+interface CourierWithProfile {
+  id: number;
+  profile?: {
+    full_name: string | null;
+    phone: string | null;
+    current_location?: any;
+  };
+}
 
 interface OrderWithDetails extends Order {
   node?: HiveNode | null;
-  runner?: Runner | null;
+  assigned_courier?: CourierWithProfile | null;
 }
 
 
@@ -44,7 +53,17 @@ const OrderTracking = () => {
       try {
         const { data, error } = await supabase
           .from("orders")
-          .select(`id, runner_id, node_id, status, created_at`)
+          .select(`
+            id,
+            assigned_courier_id,
+            node_id,
+            status,
+            created_at,
+            assigned_courier:couriers(
+              id,
+              profiles(full_name, phone, current_location)
+            )
+          `)
           .eq("id", parseInt(order_id))
           .single();
 
@@ -61,28 +80,20 @@ const OrderTracking = () => {
           .eq("id", data.node_id)
           .single();
 
-        let runnerData = null;
-        if (data.runner_id) {
-          const { data: rData } = await supabase
-            .from("runners")
-            .select("id, current_lat, current_long")
-            .eq("id", data.runner_id)
-            .single();
-          runnerData = rData;
-        }
-
         const orderWithDetails: OrderWithDetails = {
           ...data,
           node: nodeData,
-          runner: runnerData,
+          assigned_courier: data.assigned_courier,
         };
 
         setOrder(orderWithDetails);
 
-        if (runnerData?.current_lat && runnerData?.current_long) {
+        // Extract courier location from the nested profile
+        const courierLocation = data.assigned_courier?.profiles?.current_location;
+        if (courierLocation) {
           setRiderLocation({
-            lat: runnerData.current_lat,
-            long: runnerData.current_long,
+            lat: courierLocation.coordinates?.[1] || -15.4167,
+            long: courierLocation.coordinates?.[0] || 28.2833,
           });
         }
 
@@ -98,24 +109,24 @@ const OrderTracking = () => {
   }, [order_id]);
 
   useEffect(() => {
-    if (!order?.runner_id) return;
+    if (!order?.assigned_courier_id) return;
 
     const channel = supabase
-      .channel(`runner-tracking-${order.runner_id}`)
+      .channel(`courier-tracking-${order.assigned_courier_id}`)
       .on(
         "postgres_changes" as any,
         {
           event: "UPDATE",
           schema: "public",
-          table: "runners",
-          filter: `id=eq.${order.runner_id}`,
+          table: "profiles",
+          filter: `id=eq.${order.assigned_courier?.profiles?.id || ''}`,
         },
         (payload: any) => {
-          const { current_lat, current_long } = payload.new;
-          if (current_lat && current_long) {
+          const location = payload.new.current_location;
+          if (location?.coordinates) {
             setRiderLocation({
-              lat: current_lat,
-              long: current_long,
+              lat: location.coordinates[1],
+              long: location.coordinates[0],
             });
           }
         }
@@ -125,7 +136,7 @@ const OrderTracking = () => {
     return () => {
       supabase.removeChannel(channel);
     };
-  }, [order?.runner_id]);
+  }, [order?.assigned_courier_id, order?.assigned_courier?.profiles?.id]);
 
   useEffect(() => {
     requestLocation();
@@ -195,8 +206,6 @@ const OrderTracking = () => {
     );
   }
 
-  const runnerPhone = order.runner?.id ? `+26${order.runner.id}` : null;
-
   return (
     <div className="min-h-screen relative bg-background overflow-hidden">
       <GPSOffModal isOpen={showGPSModal} onClose={() => setShowGPSModal(false)} />
@@ -208,8 +217,8 @@ const OrderTracking = () => {
           initialLng={riderLocation?.long || order.node.long || 28.2833}
           initialZoom={14}
         >
-          {riderLocation && <WorkerMarker lng={riderLocation.long} lat={riderLocation.lat} label="🛵 Rider" />}
-          {order.node && <DestinationMarker lng={order.node.long} lat={order.node.lat} label="🏠 Destination" />}
+          {riderLocation && <WorkerMarker lng={riderLocation.long} lat={riderLocation.lat} label="🚴 Courier" />}
+          {order.node && <DestinationMarker lng={order.node.long} lat={order.node.lat} label="📦 Destination" />}
 
           {routeGeometry && (
             <Source id="route-source" type="geojson" data={{ type: "Feature", geometry: { type: "LineString", coordinates: routeGeometry }, properties: {} }}>
@@ -260,10 +269,10 @@ const OrderTracking = () => {
             )}
           </div>
 
-          {/* Call Runner Button */}
-          {runnerPhone && (
+          {/* Call Courier Button */}
+          {order.assigned_courier?.profiles?.phone && (
             <a
-              href={`tel:${runnerPhone}`}
+              href={`tel:${order.assigned_courier.profiles.phone}`}
               className="w-full flex items-center justify-center gap-2 px-4 py-3 rounded-xl font-semibold text-sm transition-all duration-300 hover:scale-105"
               style={{
                 background: "#B37C1C",
@@ -272,7 +281,7 @@ const OrderTracking = () => {
               }}
             >
               <Phone size={16} />
-              💬 Call Runner
+              💬 Call Courier
             </a>
           )}
 

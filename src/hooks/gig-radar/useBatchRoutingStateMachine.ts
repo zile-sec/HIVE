@@ -171,7 +171,12 @@ export function useBatchRoutingStateMachine() {
       // OTP correct: Update order status and release escrow
       const { error: updateError } = await supabase
         .from("orders")
-        .update({ status: "delivered", rider_id: state.riderId })
+        .update({
+          status: "delivered",
+          delivery_status: "delivered",
+          delivered_at: new Date().toISOString(),
+          assigned_courier_id: state.riderId
+        })
         .eq("id", orderId);
 
       if (updateError) {
@@ -209,8 +214,9 @@ export function useBatchRoutingStateMachine() {
       .from("orders")
       .update({
         status: "failed",
-        service_notes: reason || "Rider unable to deliver",
-        rider_id: state.riderId,
+        delivery_status: "failed",
+        service_notes: reason || "Courier unable to deliver",
+        assigned_courier_id: state.riderId,
       })
       .eq("id", orderId);
 

@@ -19,15 +19,18 @@ const statusProgression: Record<GigStatus, GigStatus | null> = {
 
 export async function updateGigStatus(
   gigId: number,
-  agentId: number,
+  courierId: number,
   newStatus: GigStatus
 ): Promise<{ success: boolean; error?: string }> {
   try {
     const { error } = await supabase
       .from("orders")
-      .update({ status: newStatus })
+      .update({
+        status: newStatus,
+        delivery_status: newStatus === 'delivered' ? 'delivered' : 'assigned'
+      })
       .eq("id", gigId)
-      .eq("runner_id", agentId);
+      .eq("assigned_courier_id", courierId);
 
     if (error) {
       return { success: false, error: error.message };
@@ -44,7 +47,7 @@ export async function updateGigStatus(
 
 export async function progressGigStatus(
   gigId: number,
-  agentId: number,
+  courierId: number,
   currentStatus: GigStatus
 ): Promise<{ success: boolean; newStatus?: GigStatus; error?: string }> {
   const nextStatus = statusProgression[currentStatus];
@@ -56,7 +59,7 @@ export async function progressGigStatus(
     };
   }
 
-  const result = await updateGigStatus(gigId, agentId, nextStatus);
+  const result = await updateGigStatus(gigId, courierId, nextStatus);
 
   if (result.success) {
     return { success: true, newStatus: nextStatus };
@@ -101,14 +104,14 @@ export function getStatusColor(status: GigStatus): string {
   return colors[status] || "hsl(220,20%,46%)";
 }
 
-// Check if gig is still available (not claimed by another agent)
+// Check if gig is still available (not claimed by another courier)
 export async function checkGigAvailability(
   gigId: number
 ): Promise<{ available: boolean; assignedTo?: number }> {
   try {
     const { data, error } = await supabase
       .from("orders")
-      .select("runner_id, status")
+      .select("assigned_courier_id, status")
       .eq("id", gigId)
       .single();
 
@@ -116,9 +119,9 @@ export async function checkGigAvailability(
       return { available: false };
     }
 
-    // If it has a runner and status is not pending, it's not available
-    if (data.runner_id && data.status !== "pending") {
-      return { available: false, assignedTo: data.runner_id };
+    // If it has an assigned courier and status is not pending, it's not available
+    if (data.assigned_courier_id && data.status !== "pending") {
+      return { available: false, assignedTo: data.assigned_courier_id };
     }
 
     return { available: true };

@@ -17,12 +17,12 @@ export async function linkGuestOrdersToAccount(userId: string): Promise<void> {
 
     if (import.meta.env.DEV) console.log("[linkGuestOrdersToAccount] Linking tokens:", guestTokens);
 
-    // Update orders table: set buyer_id for matching tracking_token rows
+    // Update orders table: set customer_id for matching tracking_token rows
     const { error } = await supabase
       .from("orders")
-      .update({ buyer_id: userId })
+      .update({ customer_id: userId })
       .in("tracking_token", guestTokens)
-      .is("buyer_id", null); // Only update if currently null (guest)
+      .is("customer_id", null); // Only update if currently null (guest)
 
     if (error) {
       console.error("[linkGuestOrdersToAccount] Update failed:", error);
