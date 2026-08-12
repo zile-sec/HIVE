@@ -1966,13 +1966,13 @@ export type Database = {
       get_guest_conversations: {
         Args: { p_guest_token: string }
         Returns: {
-          context_order_id: number
-          guest_tracking_token: string
           id: string
+          order_id: number
+          guest_tracking_token: string
+          participant_1: string
+          participant_2: string
           last_message: string
           last_message_at: string
-          participant_a: string
-          participant_b: string
         }[]
       }
       get_guest_order: {
@@ -2059,57 +2059,31 @@ export type Database = {
         Args: { p_message_ids: string[]; p_user_id: string }
         Returns: undefined
       }
-      secure_place_order:
-        | {
-            Args: {
-              p_buyer_id?: string
-              p_customer_actor_id?: string
-              p_customer_name?: string
-              p_customer_phone?: string
-              p_delivery_address?: string
-              p_item_id?: number
-              p_item_type?: string
-              p_quantity?: number
-              p_scheduled_date?: string
-              p_service_notes?: string
-              p_sme_id?: number
-              p_store_id?: number
-            }
-            Returns: {
-              conversation_id: string
-              message: string
-              order_id: number
-              otp_code: string
-              status: string
-              total_to_pay: number
-              tracking_token: string
-            }[]
-          }
-        | {
-            Args: {
-              p_buyer_id: string
-              p_customer_actor_id: string
-              p_customer_name: string
-              p_customer_phone: string
-              p_delivery_address: string
-              p_item_id: number
-              p_item_type: string
-              p_quantity: number
-              p_scheduled_date: string
-              p_service_notes: string
-              p_sme_id: number
-              p_store_id: number
-            }
-            Returns: {
-              conversation_id: string
-              message: string
-              order_id: number
-              otp_code: string
-              status: string
-              total_to_pay: number
-              tracking_token: string
-            }[]
-          }
+      secure_place_order: {
+        Args: {
+          p_buyer_id?: string
+          p_customer_actor_id?: string
+          p_customer_name?: string
+          p_customer_phone?: string
+          p_delivery_address?: string
+          p_item_id?: number
+          p_item_type?: string
+          p_quantity?: number
+          p_scheduled_date?: string
+          p_service_notes?: string
+          p_sme_id?: number
+          p_store_id?: number
+        }
+        Returns: {
+          conversation_id: string
+          message: string
+          order_id: number
+          otp_code: string
+          status: string
+          total_to_pay: number
+          tracking_token: string
+        }[]
+      }
       send_conversation_message: {
         Args: {
           p_content: string

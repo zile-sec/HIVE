@@ -27,21 +27,37 @@ DROP FUNCTION IF EXISTS public.secure_place_order(
   UUID, TEXT, TEXT, TEXT, UUID, TEXT, INTEGER, TEXT, TEXT, UUID, UUID
 ) CASCADE;
 
+-- Drop the pre-migration actor-based 12-param variants (collapse to a single
+-- signature that matches what the app calls). p_customer_actor_id UUID,
+-- p_scheduled_date may have been created as TEXT or DATE.
+DROP FUNCTION IF EXISTS public.secure_place_order(
+  UUID, UUID, BIGINT, BIGINT, BIGINT, INT, TEXT, TEXT, TEXT, DATE, TEXT, TEXT
+) CASCADE;
+
+DROP FUNCTION IF EXISTS public.secure_place_order(
+  UUID, UUID, BIGINT, BIGINT, BIGINT, INT, TEXT, TEXT, TEXT, TEXT, TEXT, TEXT
+) CASCADE;
+
 DROP FUNCTION IF EXISTS public.secure_place_order() CASCADE;
 
 -- STEP 2: Recreate the CORRECT secure_place_order RPC
+-- Actor-based signature: p_customer_actor_id is the resolved customer actor
+-- UUID (see CheckoutDrawer STEP 2B), stored on orders.customer_actor_id.
+-- Every parameter is nullable/defaulted so the browser works as a sterile
+-- input terminal for both authenticated and guest checkout.
 CREATE OR REPLACE FUNCTION public.secure_place_order(
-  p_buyer_id UUID,
-  p_item_id BIGINT,
-  p_sme_id BIGINT,
-  p_store_id BIGINT,
-  p_quantity INT,
-  p_customer_name TEXT,
-  p_customer_phone TEXT,
-  p_delivery_address TEXT,
-  p_scheduled_date DATE,
-  p_service_notes TEXT,
-  p_item_type TEXT
+  p_buyer_id UUID DEFAULT NULL,
+  p_customer_actor_id UUID DEFAULT NULL,
+  p_item_id BIGINT DEFAULT NULL,
+  p_sme_id BIGINT DEFAULT NULL,
+  p_store_id BIGINT DEFAULT NULL,
+  p_quantity INT DEFAULT NULL,
+  p_customer_name TEXT DEFAULT NULL,
+  p_customer_phone TEXT DEFAULT NULL,
+  p_delivery_address TEXT DEFAULT NULL,
+  p_scheduled_date DATE DEFAULT NULL,
+  p_service_notes TEXT DEFAULT NULL,
+  p_item_type TEXT DEFAULT NULL
 )
 RETURNS TABLE (
   order_id BIGINT,
@@ -119,6 +135,7 @@ BEGIN
   -- Insert order atomically
   INSERT INTO public.orders (
     buyer_id,
+    customer_actor_id,
     item_id,
     sme_id,
     store_id,
@@ -136,6 +153,7 @@ BEGIN
     item_type
   ) VALUES (
     v_buyer_id,
+    NULLIF(p_customer_actor_id::TEXT, '')::UUID,
     p_item_id,
     v_sme_id,
     v_store_id,
@@ -228,7 +246,7 @@ $$ LANGUAGE plpgsql SECURITY DEFINER SET search_path = public;
 
 -- Grant execution rights
 GRANT EXECUTE ON FUNCTION public.secure_place_order(
-  UUID, BIGINT, BIGINT, BIGINT, INT, TEXT, TEXT, TEXT, DATE, TEXT, TEXT
+  UUID, UUID, BIGINT, BIGINT, BIGINT, INT, TEXT, TEXT, TEXT, DATE, TEXT, TEXT
 ) TO anon, authenticated, public;
 
 -- Ensure RLS policy allows inserts

@@ -55,11 +55,9 @@ const { data, error } = await supabase.rpc('get_or_initialize_wallet', {
 });
 ```
 
-### B2. `get_guest_conversations` returns stale `context_order_id` (types.ts:1969)
-Not a TS error (it's the generated RPC return), but the DB function returns
-`context_order_id` while the table column is `order_id`. Consumers should map it.
-Flag for SQL fix later (out of scope for tsc; keep `context_order_id` in code only
-where reading this RPC's return).
+### B2. ~~`get_guest_conversations` returns stale `context_order_id`~~ ✅ resolved
+Migration `20260812000001_fix_get_guest_conversations.sql` recreates the RPC with the
+current column names and `types.ts` was re-synced — see the DB-side follow-ups section.
 
 ---
 
@@ -202,8 +200,9 @@ const row = (Array.isArray(data) ? data[0] : data) as unknown as {
 ```
 Then replace `data.<field>` with `row.<field>` (note: line 417 uses both
 `total_to_pay` and a non-existent `totalAmount` — drop the `totalAmount` read).
-Long-term: collapse the SQL function to a single overload returning one row, then
-regenerate types.
+Long-term fix applied: `secure_place_order` collapsed to a single all-optional overload
+in `types.ts` and the stale repo migration was updated to the actor-based 12-param
+signature — see the DB-side follow-ups section.
 
 ---
 
@@ -232,6 +231,40 @@ regenerate types.
 - Runtime sanity: wallet load (RiderWallet/Studio), guest checkout, order tracking,
   messaging pages.
 
-## Out of scope (schema/DB-side, flag separately)
-- `get_guest_conversations` returns `context_order_id` — align DB function.
-- `secure_place_order` two overloads / array return — collapse to single overload.
+## DB-side follow-ups (all resolved or documented)
+
+### ✅ `get_guest_conversations` — fixed
+- New migration `supabase/migrations/20260812000001_fix_get_guest_conversations.sql`
+  recreates the function returning the current column names
+  (`id, order_id, guest_tracking_token, participant_1, participant_2, last_message,
+  last_message_at`), SECURITY DEFINER, `ORDER BY last_message_at DESC NULLS LAST`,
+  `GRANT EXECUTE` to `authenticated` + `anon`. The RPC was defined only in the live
+  DB (never in a repo migration) — this is its first tracked definition.
+- `types.ts` return synced to match (was `context_order_id`/`participant_a`/`participant_b`).
+- Function is unused by `src/` code; safe to fix without call-site changes.
+
+### ✅ `secure_place_order` — stale migration updated, types collapsed
+- The repo migration `20260605000000_ensure_secure_place_order_rpc.sql` defined an
+  **11-param signature without `p_customer_actor_id`** — stale vs the live DB and the
+  app's calls. Updated to the actor-based **12-param signature**
+  (`p_customer_actor_id UUID DEFAULT NULL`), dropped legacy variants up front,
+  wired `p_customer_actor_id` → `orders.customer_actor_id` in the INSERT, and fixed the
+  `GRANT EXECUTE` to the canonical signature.
+- `types.ts` `secure_place_order` collapsed from two overloads to a single all-optional
+  signature (was `{...} | {...}[]`, the source of the Bucket G errors).
+- **Caveat / needs a DB session:** the live DB may still hold legacy overloads. On next
+  DB access: apply the updated migration, then `supabase gen types` to confirm a single
+  overload and re-verify the `CheckoutDrawer` call.
+
+### 📋 `orders_v2` — dead legacy table (document only)
+- `orders_v2` (incl. `assigned_courier_id`) appears **only** in generated `types.ts`
+  (lines ~1296, FK ~1365); zero references in `src/` code. Dropping is destructive and
+  unverifiable offline, so it is documented, not dropped. Future cleanup: confirm no
+  live triggers/jobs, then drop `orders_v2` and regenerate types.
+
+### Final status
+- `npx tsc --noEmit` → 0 errors in `src/` (verified after the Bucket A–G + props work
+  and re-verified after this DB-side pass).
+- Remaining DB apply is optional/offline-unavailable: the two migrations touched above
+  (`20260605000000` updated, `20260812000001` new) have **not** been applied to the live
+  DB and are uncommitted in this working tree.
