@@ -1,17 +1,17 @@
 -- Create conversations table (supports both auth users and guest buyers)
 CREATE TABLE IF NOT EXISTS public.conversations (
   id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
-  participant_a UUID,
-  participant_b UUID,
+  participant_1 UUID,
+  participant_2 UUID,
   guest_tracking_token TEXT,
   last_message TEXT,
   last_message_at TIMESTAMP WITH TIME ZONE,
-  context_order_id INTEGER,
+  order_id INTEGER,
   created_at TIMESTAMP WITH TIME ZONE DEFAULT NOW(),
   updated_at TIMESTAMP WITH TIME ZONE DEFAULT NOW(),
   CONSTRAINT valid_participants CHECK (
-    (participant_a IS NOT NULL OR guest_tracking_token IS NOT NULL) AND
-    (participant_b IS NOT NULL OR guest_tracking_token IS NOT NULL OR participant_a IS NOT NULL)
+    (participant_1 IS NOT NULL OR guest_tracking_token IS NOT NULL) AND
+    (participant_2 IS NOT NULL OR guest_tracking_token IS NOT NULL OR participant_1 IS NOT NULL)
   )
 );
 
@@ -26,9 +26,12 @@ CREATE TABLE IF NOT EXISTS public.messages (
   updated_at TIMESTAMP WITH TIME ZONE DEFAULT NOW()
 );
 
+-- Add sender_id if table exists without it (for migrations from older schema)
+ALTER TABLE public.messages ADD COLUMN IF NOT EXISTS sender_id TEXT;
+
 -- Create indexes for performance
-CREATE INDEX IF NOT EXISTS conversations_participant_a_idx ON public.conversations(participant_a);
-CREATE INDEX IF NOT EXISTS conversations_participant_b_idx ON public.conversations(participant_b);
+CREATE INDEX IF NOT EXISTS conversations_participant_1_idx ON public.conversations(participant_1);
+CREATE INDEX IF NOT EXISTS conversations_participant_2_idx ON public.conversations(participant_2);
 CREATE INDEX IF NOT EXISTS messages_conversation_id_idx ON public.messages(conversation_id);
 CREATE INDEX IF NOT EXISTS messages_sender_id_idx ON public.messages(sender_id);
 CREATE INDEX IF NOT EXISTS messages_created_at_idx ON public.messages(created_at);
@@ -44,22 +47,22 @@ CREATE INDEX IF NOT EXISTS messages_created_at_idx ON public.messages(created_at
 -- FUTURE RLS POLICIES (when guest auth is implemented):
 -- CREATE POLICY "Users can view their conversations" ON public.conversations
 --   FOR SELECT USING (
---     auth.uid() = participant_a OR auth.uid() = participant_b
+--     auth.uid() = participant_1 OR auth.uid() = participant_2
 --   );
 -- CREATE POLICY "Users can create conversations" ON public.conversations
 --   FOR INSERT WITH CHECK (
---     auth.uid() = participant_a OR auth.uid() = participant_b
+--     auth.uid() = participant_1 OR auth.uid() = participant_2
 --   );
 -- CREATE POLICY "Users can update their conversations" ON public.conversations
 --   FOR UPDATE USING (
---     auth.uid() = participant_a OR auth.uid() = participant_b
+--     auth.uid() = participant_1 OR auth.uid() = participant_2
 --   );
 -- CREATE POLICY "Users can view messages" ON public.messages
 --   FOR SELECT USING (
 --     EXISTS (
 --       SELECT 1 FROM public.conversations
 --       WHERE id = messages.conversation_id
---       AND (participant_a = auth.uid() OR participant_b = auth.uid())
+--       AND (participant_1 = auth.uid() OR participant_2 = auth.uid())
 --     )
 --   );
 -- CREATE POLICY "Users can send messages" ON public.messages
@@ -68,10 +71,21 @@ CREATE INDEX IF NOT EXISTS messages_created_at_idx ON public.messages(created_at
 --     EXISTS (
 --       SELECT 1 FROM public.conversations
 --       WHERE id = conversation_id
---       AND (participant_a = auth.uid() OR participant_b = auth.uid())
+--       AND (participant_1 = auth.uid() OR participant_2 = auth.uid())
 --     )
 --   );
 
 -- Enable real-time notifications
-ALTER PUBLICATION supabase_realtime ADD TABLE public.conversations;
-ALTER PUBLICATION supabase_realtime ADD TABLE public.messages;
+DO $$
+BEGIN
+  ALTER PUBLICATION supabase_realtime ADD TABLE public.conversations;
+EXCEPTION WHEN duplicate_object THEN
+  -- Table already in publication, ignore
+END $$;
+
+DO $$
+BEGIN
+  ALTER PUBLICATION supabase_realtime ADD TABLE public.messages;
+EXCEPTION WHEN duplicate_object THEN
+  -- Table already in publication, ignore
+END $$;

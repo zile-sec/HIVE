@@ -41,8 +41,8 @@ ON public.conversations FOR SELECT
 TO anon, authenticated, public
 USING (
   auth.role() = 'service_role'  -- Backend can see all
-  OR auth.uid() = participant_a  -- User is participant_a
-  OR auth.uid() = participant_b  -- User is participant_b
+  OR auth.uid() = participant_1  -- User is participant_1
+  OR auth.uid() = participant_2  -- User is participant_2
   OR guest_tracking_token IS NOT NULL  -- Guest conversations visible
 );
 
@@ -53,13 +53,13 @@ ON public.conversations FOR UPDATE
 TO anon, authenticated, public
 USING (
   auth.role() = 'service_role'
-  OR auth.uid() = participant_a
-  OR auth.uid() = participant_b
+  OR auth.uid() = participant_1
+  OR auth.uid() = participant_2
 )
 WITH CHECK (
   auth.role() = 'service_role'
-  OR auth.uid() = participant_a
-  OR auth.uid() = participant_b
+  OR auth.uid() = participant_1
+  OR auth.uid() = participant_2
 );
 
 -- STEP 6: Enable RLS on messages table
@@ -97,8 +97,8 @@ USING (
     SELECT 1 FROM public.conversations
     WHERE id = messages.conversation_id
     AND (
-      auth.uid() = participant_a
-      OR auth.uid() = participant_b
+      auth.uid() = participant_1
+      OR auth.uid() = participant_2
       OR guest_tracking_token IS NOT NULL
     )
   )

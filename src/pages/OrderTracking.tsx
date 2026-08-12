@@ -14,15 +14,15 @@ import { MapRef, Source, Layer } from "react-map-gl";
 import { mapboxRoutingService } from "@/services/mapboxRoutingService";
 
 type Order = Database["public"]["Tables"]["orders"]["Row"];
-type Courier = Database["public"]["Tables"]["couriers"]["Row"];
 type HiveNode = Database["public"]["Tables"]["hive_nodes"]["Row"];
 
 interface CourierWithProfile {
-  id: number;
+  id: string;
   profile?: {
     full_name: string | null;
     phone: string | null;
-    current_location?: any;
+    current_lat: number | null;
+    current_long: number | null;
   };
 }
 
@@ -55,14 +55,10 @@ const OrderTracking = () => {
           .from("orders")
           .select(`
             id,
-            assigned_courier_id,
+            assigned_runner_id,
             node_id,
             status,
-            created_at,
-            assigned_courier:couriers(
-              id,
-              profiles(full_name, phone, current_location)
-            )
+            created_at
           `)
           .eq("id", parseInt(order_id))
           .single();
@@ -80,20 +76,34 @@ const OrderTracking = () => {
           .eq("id", data.node_id)
           .single();
 
+        let assignedCourier: CourierWithProfile | null = null;
+        if (data.assigned_runner_id) {
+          const { data: runnerProfile } = await supabase
+            .from("profiles")
+            .select("full_name, phone, current_lat, current_long")
+            .eq("id", data.assigned_runner_id)
+            .single();
+
+          assignedCourier = {
+            id: data.assigned_runner_id,
+            profile: runnerProfile ?? undefined,
+          };
+        }
+
         const orderWithDetails: OrderWithDetails = {
           ...data,
           node: nodeData,
-          assigned_courier: data.assigned_courier,
+          assigned_courier: assignedCourier,
         };
 
         setOrder(orderWithDetails);
 
-        // Extract courier location from the nested profile
-        const courierLocation = data.assigned_courier?.profiles?.current_location;
-        if (courierLocation) {
+        // Extract courier location from the runner profile
+        const courierLocation = assignedCourier?.profile;
+        if (courierLocation?.current_lat != null && courierLocation?.current_long != null) {
           setRiderLocation({
-            lat: courierLocation.coordinates?.[1] || -15.4167,
-            long: courierLocation.coordinates?.[0] || 28.2833,
+            lat: courierLocation.current_lat,
+            long: courierLocation.current_long,
           });
         }
 
@@ -109,24 +119,24 @@ const OrderTracking = () => {
   }, [order_id]);
 
   useEffect(() => {
-    if (!order?.assigned_courier_id) return;
+    if (!order?.assigned_runner_id) return;
 
     const channel = supabase
-      .channel(`courier-tracking-${order.assigned_courier_id}`)
+      .channel(`courier-tracking-${order.assigned_runner_id}`)
       .on(
         "postgres_changes" as any,
         {
           event: "UPDATE",
           schema: "public",
           table: "profiles",
-          filter: `id=eq.${order.assigned_courier?.profiles?.id || ''}`,
+          filter: `id=eq.${order.assigned_runner_id}`,
         },
         (payload: any) => {
-          const location = payload.new.current_location;
-          if (location?.coordinates) {
+          const loc = payload.new;
+          if (loc?.current_lat != null && loc?.current_long != null) {
             setRiderLocation({
-              lat: location.coordinates[1],
-              long: location.coordinates[0],
+              lat: loc.current_lat,
+              long: loc.current_long,
             });
           }
         }
@@ -136,7 +146,7 @@ const OrderTracking = () => {
     return () => {
       supabase.removeChannel(channel);
     };
-  }, [order?.assigned_courier_id, order?.assigned_courier?.profiles?.id]);
+  }, [order?.assigned_runner_id]);
 
   useEffect(() => {
     requestLocation();
@@ -270,9 +280,9 @@ const OrderTracking = () => {
           </div>
 
           {/* Call Courier Button */}
-          {order.assigned_courier?.profiles?.phone && (
+          {order.assigned_courier?.profile?.phone && (
             <a
-              href={`tel:${order.assigned_courier.profiles.phone}`}
+              href={`tel:${order.assigned_courier.profile.phone}`}
               className="w-full flex items-center justify-center gap-2 px-4 py-3 rounded-xl font-semibold text-sm transition-all duration-300 hover:scale-105"
               style={{
                 background: "#B37C1C",

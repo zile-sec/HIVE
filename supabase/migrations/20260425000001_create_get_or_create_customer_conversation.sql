@@ -1,4 +1,15 @@
 -- Create RPC function to get or create customer conversation with vendor
+-- Drop any existing overloaded versions first
+DROP FUNCTION IF EXISTS public.get_or_create_customer_conversation(
+  UUID, UUID, UUID
+) CASCADE;
+DROP FUNCTION IF EXISTS public.get_or_create_customer_conversation(
+  UUID, UUID
+) CASCADE;
+DROP FUNCTION IF EXISTS public.get_or_create_customer_conversation(
+  UUID
+) CASCADE;
+
 CREATE OR REPLACE FUNCTION public.get_or_create_customer_conversation(
   p_vendor_actor_id UUID,
   p_customer_actor_id UUID DEFAULT NULL,
@@ -61,5 +72,6 @@ END;
 $$ LANGUAGE plpgsql SECURITY DEFINER;
 
 -- Grant execute permissions
-GRANT EXECUTE ON FUNCTION public.get_or_create_customer_conversation 
-TO anon, authenticated;
+GRANT EXECUTE ON FUNCTION public.get_or_create_customer_conversation(
+  UUID, UUID, UUID
+) TO anon, authenticated;

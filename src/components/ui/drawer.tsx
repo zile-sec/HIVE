@@ -1,7 +1,9 @@
 import * as React from "react";
 import { Drawer as DrawerPrimitive } from "vaul";
-
+import { motion, AnimatePresence } from "framer-motion";
 import { cn } from "@/lib/utils";
+import { transitions } from "@/lib/spring-tokens";
+import { useReducedMotion as useReducedMotionHook } from "@/hooks/use-reduced-motion";
 
 const Drawer = ({ shouldScaleBackground = true, ...props }: React.ComponentProps<typeof DrawerPrimitive.Root>) => (
   <DrawerPrimitive.Root shouldScaleBackground={shouldScaleBackground} {...props} />
@@ -9,39 +11,67 @@ const Drawer = ({ shouldScaleBackground = true, ...props }: React.ComponentProps
 Drawer.displayName = "Drawer";
 
 const DrawerTrigger = DrawerPrimitive.Trigger;
-
 const DrawerPortal = DrawerPrimitive.Portal;
-
 const DrawerClose = DrawerPrimitive.Close;
 
 const DrawerOverlay = React.forwardRef<
   React.ElementRef<typeof DrawerPrimitive.Overlay>,
   React.ComponentPropsWithoutRef<typeof DrawerPrimitive.Overlay>
->(({ className, ...props }, ref) => (
-  <DrawerPrimitive.Overlay ref={ref} className={cn("fixed inset-0 z-50 bg-black/80", className)} {...props} />
-));
+>(({ className, ...props }, ref) => {
+  const { prefersReducedMotion } = useReducedMotionHook();
+  
+  return (
+    <AnimatePresence>
+      <DrawerPrimitive.Overlay ref={ref} className={cn("fixed inset-0 z-50 bg-black/80", className)} {...props}>
+        <motion.div
+          initial={prefersReducedMotion ? { opacity: 0 } : { opacity: 0 }}
+          animate={prefersReducedMotion ? { opacity: 1 } : { opacity: 1 }}
+          exit={prefersReducedMotion ? { opacity: 0 } : { opacity: 0 }}
+          transition={prefersReducedMotion ? transitions.reduced : transitions.ui}
+        />
+      </DrawerPrimitive.Overlay>
+    </AnimatePresence>
+  );
+});
 DrawerOverlay.displayName = DrawerPrimitive.Overlay.displayName;
 
 const DrawerContent = React.forwardRef<
   React.ElementRef<typeof DrawerPrimitive.Content>,
   React.ComponentPropsWithoutRef<typeof DrawerPrimitive.Content>
->(({ className, children, ...props }, ref) => (
-  <DrawerPortal>
-    <DrawerOverlay />
-    <DrawerPrimitive.Content
-      ref={ref}
-      className={cn(
-        "fixed inset-x-0 bottom-0 z-50 mt-24 flex h-auto flex-col rounded-t-[10px] border bg-background",
-        className,
-      )}
-      {...props}
-    >
-      <div className="mx-auto mt-4 h-2 w-[100px] rounded-full bg-muted" />
-      {children}
-    </DrawerPrimitive.Content>
-  </DrawerPortal>
-));
-DrawerContent.displayName = "DrawerContent";
+>(({ className, children, ...props }, ref) => {
+  const { prefersReducedMotion } = useReducedMotionHook();
+  
+  return (
+    <DrawerPortal>
+      <DrawerOverlay />
+      <AnimatePresence>
+        <DrawerPrimitive.Content
+          ref={ref}
+          className={cn(
+            "fixed inset-x-0 bottom-0 z-50 mt-24 flex h-auto flex-col rounded-t-[10px] border bg-background",
+            className,
+          )}
+          {...props}
+        >
+          <motion.div
+            initial={prefersReducedMotion ? { opacity: 0 } : { y: 20, opacity: 0 }}
+            animate={prefersReducedMotion ? { opacity: 1 } : { y: 0, opacity: 1 }}
+            exit={prefersReducedMotion ? { opacity: 0 } : { y: '100%', opacity: 0 }}
+            transition={prefersReducedMotion ? transitions.reduced : transitions.momentum}
+            drag="y"
+            dragConstraints={{ top: 0, bottom: 0 }}
+            dragElastic={0.3}
+            dragMomentum={false}
+          >
+            <div className="mx-auto mt-4 h-2 w-[100px] rounded-full bg-muted" />
+            {children}
+          </motion.div>
+        </DrawerPrimitive.Content>
+      </AnimatePresence>
+    </DrawerPortal>
+  );
+});
+DrawerContent.displayName = DrawerPrimitive.Content.displayName;
 
 const DrawerHeader = ({ className, ...props }: React.HTMLAttributes<HTMLDivElement>) => (
   <div className={cn("grid gap-1.5 p-4 text-center sm:text-left", className)} {...props} />

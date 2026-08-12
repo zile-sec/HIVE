@@ -154,7 +154,7 @@ CREATE TABLE IF NOT EXISTS public.community_settings (
 
 -- 4.1 Composite index for bidirectional conversation lookup
 CREATE INDEX IF NOT EXISTS conversations_participants_composite_idx
-  ON public.conversations(participant_a, participant_b)
+  ON public.conversations(participant_1, participant_2)
   WHERE deleted_at IS NULL;
 
 -- 4.2 Index for conversation list queries
@@ -337,10 +337,33 @@ $$ LANGUAGE plpgsql SECURITY DEFINER;
 -- 8. ENABLE REALTIME FOR NEW TABLES
 -- ============================================================================
 
-ALTER PUBLICATION supabase_realtime ADD TABLE IF NOT EXISTS public.message_attachments;
-ALTER PUBLICATION supabase_realtime ADD TABLE IF NOT EXISTS public.read_receipts;
-ALTER PUBLICATION supabase_realtime ADD TABLE IF NOT EXISTS public.community_messages;
-ALTER PUBLICATION supabase_realtime ADD TABLE IF NOT EXISTS public.vendor_communities;
+DO $$
+BEGIN
+  ALTER PUBLICATION supabase_realtime ADD TABLE public.message_attachments;
+EXCEPTION WHEN duplicate_object THEN
+  -- Table already in publication, ignore
+END $$;
+
+DO $$
+BEGIN
+  ALTER PUBLICATION supabase_realtime ADD TABLE public.read_receipts;
+EXCEPTION WHEN duplicate_object THEN
+  -- Table already in publication, ignore
+END $$;
+
+DO $$
+BEGIN
+  ALTER PUBLICATION supabase_realtime ADD TABLE public.community_messages;
+EXCEPTION WHEN duplicate_object THEN
+  -- Table already in publication, ignore
+END $$;
+
+DO $$
+BEGIN
+  ALTER PUBLICATION supabase_realtime ADD TABLE public.vendor_communities;
+EXCEPTION WHEN duplicate_object THEN
+  -- Table already in publication, ignore
+END $$;
 
 -- ============================================================================
 -- 9. GRANTS FOR SECURITY

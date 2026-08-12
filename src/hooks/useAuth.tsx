@@ -8,6 +8,7 @@ import { linkGuestConversationsToUser } from "@/utils/guestConversationLinkage";
 type AppRole = "customer" | "vendor" | "wholesaler" | "gig_worker";
 
 interface Profile {
+  id: string;
   full_name: string;
   phone: string;
   role: AppRole;
@@ -78,7 +79,7 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
       try {
         const { data, error } = await supabase
           .from("profiles")
-          .select("full_name, phone, role, preferences, zmw_balance, order_capacity")
+          .select("id, full_name, phone, role, preferences, zmw_balance, order_capacity")
           .eq("user_id", userId)
           .maybeSingle();
 

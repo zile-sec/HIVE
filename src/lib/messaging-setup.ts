@@ -55,7 +55,7 @@ export const createTestConversation = async (
       .insert({
         participant_1: userId1,
         participant_2: userId2,
-        context_order_id: orderId || null,
+        order_id: orderId || null,
         last_message: "Conversation started",
         last_message_at: new Date().toISOString(),
       })

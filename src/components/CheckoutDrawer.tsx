@@ -37,6 +37,8 @@ import {
   sendOrderConfirmationReceipt,
   sendRetailerOrderNotification
 } from "@/lib/systemMessaging";
+import { transitions, springDomain, useReducedMotion } from "@/lib/spring-tokens";
+import { useReducedMotion as useReducedMotionHook } from "@/hooks/use-reduced-motion";
 
 export interface CheckoutItem {
   id: number;
@@ -77,6 +79,7 @@ const isZambianPhone = (raw: string) => {
 const CheckoutDrawer = ({ open, onOpenChange, item }: CheckoutDrawerProps) => {
   const navigate = useNavigate();
   const { user } = useAuth();
+  const { prefersReducedMotion } = useReducedMotionHook();
   const [name, setName] = useState("");
   const [phone, setPhone] = useState("");
   const [address, setAddress] = useState("");
@@ -665,10 +668,14 @@ const CheckoutDrawer = ({ open, onOpenChange, item }: CheckoutDrawerProps) => {
         <AnimatePresence>
           {open && (
             <motion.div
-              initial={{ opacity: 0, y: "6%" }}
-              animate={{ opacity: 1, y: 0 }}
-              exit={{ opacity: 0, y: "100%" }}
-              transition={{ type: "spring", damping: 30, stiffness: 260 }}
+              initial={prefersReducedMotion ? { opacity: 0, y: "6%" } : { opacity: 0, y: "6%" }}
+              animate={prefersReducedMotion ? { opacity: 1, y: 0 } : { opacity: 1, y: 0 }}
+              exit={prefersReducedMotion ? { opacity: 0, y: "100%" } : { opacity: 0, y: "100%" }}
+              transition={prefersReducedMotion ? transitions.reduced : transitions.momentum}
+              drag="y"
+              dragConstraints={{ top: 0, bottom: 0 }}
+              dragElastic={0.3}
+              dragMomentum={false}
               className="fixed inset-0 z-[200] overflow-hidden bg-background"
             >
               <div className="absolute inset-0 bg-background" />

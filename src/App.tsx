@@ -22,6 +22,7 @@ import CustomerDashboard from "./pages/CustomerDashboard.tsx";
 import CustomerDashboardLayout from "./components/CustomerDashboardLayout.tsx";
 import CategoryPage from "./pages/CategoryPage.tsx";
 import StorePage from "./pages/StorePage.tsx";
+import AllReviewsPage from "./pages/AllReviewsPage.tsx";
 import PulsePublic from "./pages/PulsePublic.tsx";
 import NotFound from "./pages/NotFound.tsx";
 import CreatorStudio from "./pages/studio/CreatorStudio.tsx";
@@ -56,6 +57,7 @@ const AppContent = () => {
         <Route path="/login" element={<Login />} />
         <Route path="/signup" element={<Signup />} />
         <Route path="/store/:storeKey" element={<StorePage />} />
+        <Route path="/store/:storeKey/reviews" element={<AllReviewsPage />} />
         <Route path="/category/:name" element={<CategoryPage />} />
         <Route path="/p/:pulseId" element={<PulsePublic />} />
         <Route path="/h/:itemId" element={<HiveLink />} />

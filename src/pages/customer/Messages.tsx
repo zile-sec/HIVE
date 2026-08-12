@@ -20,7 +20,7 @@ interface Conversation {
   guest_tracking_token: string | null;
   last_message: string | null;
   last_message_at: string | null;
-  context_order_id: number | null;
+  order_id: number | null;
   created_at: string;
 }
 
@@ -958,12 +958,12 @@ const CustomerMessages = () => {
               </div>
 
               {/* WhatsApp Receipt Button with Transaction Token */}
-              {otherProfile?.phone && activeConv?.context_order_id && (
+              {otherProfile?.phone && activeConv?.order_id && (
                 <button
                   onClick={() => {
                     // RULE 3: Wire transaction verification token parameters securely
                     // Encode order tracking token and pass as URL query parameter
-                    const orderTrackingToken = activeConv?.context_order_id?.toString() || "";
+                    const orderTrackingToken = activeConv?.order_id?.toString() || "";
                     const message = encodeURIComponent(
                       `Hello Hive, send my receipt summary text for Token: ${orderTrackingToken}`
                     );

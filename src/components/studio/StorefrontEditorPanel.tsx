@@ -1,9 +1,10 @@
-import { useState, useRef, useEffect } from 'react';
-import { ChevronDown, Upload, Plus, Trash2, Edit, Loader2, Copy, Check, ExternalLink, Zap, Percent, X } from 'lucide-react';
+import { useState, useRef, useEffect, useCallback } from 'react';
+import { ChevronDown, Upload, Plus, Trash2, Edit, Loader2, Copy, Check, ExternalLink, Zap, Percent, X, Palette, Image, Sliders, Banner } from 'lucide-react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { toast } from 'sonner';
 import { generateOfferVariants, generateSmartSectionContent } from '@/lib/offerEngine';
 import { supabase } from '@/integrations/supabase/client';
+import { BUSINESS_TYPE_PRESETS } from '@/lib/storefrontConfig';
 
 interface EditorPanelProps {
   store: any;
@@ -36,6 +37,17 @@ interface EditorPanelProps {
   onBusinessTypeChange?: (val: string) => void;
   isVerified?: boolean;
   onVerifiedChange?: (val: boolean) => void;
+  // New branding callbacks
+  brandColors?: { primary: string; secondary: string; accent: string };
+  onBrandColorsChange?: (colors: { primary: string; secondary: string; accent: string }) => void;
+  backgroundBanner?: { type: 'image' | 'pattern' | 'gradient'; url?: string; pattern?: string; gradient?: [string, string] };
+  onBackgroundBannerChange?: (banner: { type: 'image' | 'pattern' | 'gradient'; url?: string; pattern?: string; gradient?: [string, string] }) => void;
+  featureImageUrl?: string;
+  onFeatureImageChange?: (url: string) => void;
+  aboutUsText?: string;
+  onAboutUsTextChange?: (text: string) => void;
+  showDealsSection?: boolean;
+  onShowDealsSectionChange?: (show: boolean) => void;
 }
 
 interface Section {
@@ -75,6 +87,16 @@ const StorefrontEditorPanel = ({
   onBusinessTypeChange,
   isVerified = false,
   onVerifiedChange,
+  brandColors = BUSINESS_TYPE_PRESETS[businessType] || BUSINESS_TYPE_PRESETS.retail,
+  onBrandColorsChange,
+  backgroundBanner = { type: 'gradient', gradient: ['#B37C1C', '#1a1a2e'] },
+  onBackgroundBannerChange,
+  featureImageUrl,
+  onFeatureImageChange,
+  aboutUsText,
+  onAboutUsTextChange,
+  showDealsSection = true,
+  onShowDealsSectionChange,
 }: EditorPanelProps) => {
   // Local state for inputs - prevents re-render on every keystroke
   const [localBrandName, setLocalBrandName] = useState(brandName);
@@ -83,6 +105,19 @@ const StorefrontEditorPanel = ({
   const [localHeroSubtitle, setLocalHeroSubtitle] = useState(heroSubtitle);
   const [localWhatsappNumber, setLocalWhatsappNumber] = useState(whatsappNumber);
   const [localStoreSlug, setLocalStoreSlug] = useState(storeSlug);
+
+  // Branding state
+  const [localBrandColors, setLocalBrandColors] = useState<{ primary: string; secondary: string; accent: string }>(brandColors);
+  const [localBackgroundBanner, setLocalBackgroundBanner] = useState<{ type: 'image' | 'pattern' | 'gradient'; url?: string; pattern?: string; gradient?: [string, string] }>(backgroundBanner);
+  const [localFeatureImageUrl, setLocalFeatureImageUrl] = useState(featureImageUrl || '');
+  const [localAboutUsText, setLocalAboutUsText] = useState(aboutUsText || '');
+  const [localShowDealsSection, setLocalShowDealsSection] = useState(showDealsSection);
+
+  // Upload states for new fields
+  const [uploadingFeatureImage, setUploadingFeatureImage] = useState(false);
+  const [uploadingBanner, setUploadingBanner] = useState(false);
+  const featureImageInputRef = useRef<HTMLInputElement>(null);
+  const bannerInputRef = useRef<HTMLInputElement>(null);
 
   // Sync local state when props change
   useEffect(() => {
@@ -109,6 +144,27 @@ const StorefrontEditorPanel = ({
     setLocalStoreSlug(storeSlug);
   }, [storeSlug]);
 
+  // Sync branding state when props change
+  useEffect(() => {
+    setLocalBrandColors(brandColors);
+  }, [brandColors]);
+
+  useEffect(() => {
+    setLocalBackgroundBanner(backgroundBanner);
+  }, [backgroundBanner]);
+
+  useEffect(() => {
+    setLocalFeatureImageUrl(featureImageUrl || '');
+  }, [featureImageUrl]);
+
+  useEffect(() => {
+    setLocalAboutUsText(aboutUsText || '');
+  }, [aboutUsText]);
+
+  useEffect(() => {
+    setLocalShowDealsSection(showDealsSection);
+  }, [showDealsSection]);
+
   // Load promos from store draft_data
   useEffect(() => {
     if (store?.draft_data?.promos) {
@@ -118,7 +174,10 @@ const StorefrontEditorPanel = ({
 
   const [sections, setSections] = useState<Section[]>([
     { id: 'identity', title: 'Store Identity', expanded: false },
+    { id: 'branding', title: 'Brand Colors', expanded: false },
+    { id: 'background', title: 'Background Banner', expanded: false },
     { id: 'hero', title: 'Hero Section', expanded: false },
+    { id: 'about', title: 'About Us', expanded: false },
     { id: 'products', title: 'Products & Services', expanded: false },
     { id: 'promotions', title: 'Promotions', expanded: false },
     { id: 'content', title: 'Auto Content', expanded: false },
@@ -270,6 +329,89 @@ const StorefrontEditorPanel = ({
     }
 
     toast.success('Promo removed');
+  };
+
+  // Branding management functions
+  const saveBrandColors = useCallback(async () => {
+    if (!store?.id) return;
+    await supabase.from('sme_stores').update({
+      storefront_config: {
+        ...((store as any).storefront_config || {}),
+        brand_colors: localBrandColors,
+      },
+    }).eq('id', store.id);
+    onBrandColorsChange?.(localBrandColors);
+    toast.success('✅ Brand colors saved!');
+  }, [store?.id, localBrandColors, onBrandColorsChange]);
+
+  const saveBackgroundBanner = useCallback(async () => {
+    if (!store?.id) return;
+    await supabase.from('sme_stores').update({
+      storefront_config: {
+        ...((store as any).storefront_config || {}),
+        background_banner: localBackgroundBanner,
+      },
+    }).eq('id', store.id);
+    onBackgroundBannerChange?.(localBackgroundBanner);
+    toast.success('✅ Background banner saved!');
+  }, [store?.id, localBackgroundBanner, onBackgroundBannerChange]);
+
+  const handleFeatureImageUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    setUploadingFeatureImage(true);
+    const url = await onUploadFile(file, 'hero');
+    if (url) {
+      setLocalFeatureImageUrl(url);
+      onFeatureImageChange?.(url);
+      toast.success('✅ Feature image uploaded!');
+    }
+    setUploadingFeatureImage(false);
+    if (featureImageInputRef.current) featureImageInputRef.current.value = '';
+  };
+
+  const handleBannerUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    setUploadingBanner(true);
+    const url = await onUploadFile(file, 'hero');
+    if (url) {
+      setLocalBackgroundBanner({ ...localBackgroundBanner, type: 'image', url });
+      toast.success('✅ Banner uploaded!');
+    }
+    setUploadingBanner(false);
+    if (bannerInputRef.current) bannerInputRef.current.value = '';
+  };
+
+  const handleAboutUsChange = (text: string) => {
+    setLocalAboutUsText(text);
+  };
+
+  const saveAboutUs = useCallback(async () => {
+    if (!store?.id) return;
+    await supabase.from('sme_stores').update({
+      storefront_config: {
+        ...((store as any).storefront_config || {}),
+        about_us_text: localAboutUsText,
+      },
+    }).eq('id', store.id);
+    onAboutUsTextChange?.(localAboutUsText);
+    toast.success('✅ About Us saved!');
+  }, [store?.id, localAboutUsText, onAboutUsTextChange]);
+
+  const toggleShowDeals = () => {
+    const newValue = !localShowDealsSection;
+    setLocalShowDealsSection(newValue);
+    onShowDealsSectionChange?.(newValue);
+    
+    if (store?.id) {
+      supabase.from('sme_stores').update({
+        storefront_config: {
+          ...((store as any).storefront_config || {}),
+          show_deals_section: newValue,
+        },
+      }).eq('id', store.id);
+    }
   };
 
   const SaveIndicator = () => {
@@ -458,6 +600,236 @@ const StorefrontEditorPanel = ({
           </div>
         </Section>
 
+        {/* BRAND COLORS */}
+        <Section section={sections.find((s) => s.id === 'branding')!}>
+          <div className="space-y-3">
+            <p className="text-xs text-muted-foreground">These colors will be applied to your storefront cards, buttons, and accents.</p>
+            <div className="grid grid-cols-3 gap-2">
+              <div>
+                <label className="text-xs font-semibold text-foreground mb-1 block">Primary</label>
+                <div className="flex items-center gap-2">
+                  <input
+                    type="color"
+                    value={localBrandColors.primary}
+                    onChange={(e) => setLocalBrandColors({ ...localBrandColors, primary: e.target.value })}
+                    className="w-8 h-8 rounded border border-border cursor-pointer"
+                  />
+                  <input
+                    type="text"
+                    value={localBrandColors.primary}
+                    onChange={(e) => setLocalBrandColors({ ...localBrandColors, primary: e.target.value })}
+                    onBlur={saveBrandColors}
+                    className={inputClass}
+                    placeholder="#B37C1C"
+                  />
+                </div>
+              </div>
+              <div>
+                <label className="text-xs font-semibold text-foreground mb-1 block">Secondary</label>
+                <div className="flex items-center gap-2">
+                  <input
+                    type="color"
+                    value={localBrandColors.secondary}
+                    onChange={(e) => setLocalBrandColors({ ...localBrandColors, secondary: e.target.value })}
+                    className="w-8 h-8 rounded border border-border cursor-pointer"
+                  />
+                  <input
+                    type="text"
+                    value={localBrandColors.secondary}
+                    onChange={(e) => setLocalBrandColors({ ...localBrandColors, secondary: e.target.value })}
+                    onBlur={saveBrandColors}
+                    className={inputClass}
+                    placeholder="#D4A574"
+                  />
+                </div>
+              </div>
+              <div>
+                <label className="text-xs font-semibold text-foreground mb-1 block">Accent</label>
+                <div className="flex items-center gap-2">
+                  <input
+                    type="color"
+                    value={localBrandColors.accent}
+                    onChange={(e) => setLocalBrandColors({ ...localBrandColors, accent: e.target.value })}
+                    className="w-8 h-8 rounded border border-border cursor-pointer"
+                  />
+                  <input
+                    type="text"
+                    value={localBrandColors.accent}
+                    onChange={(e) => setLocalBrandColors({ ...localBrandColors, accent: e.target.value })}
+                    onBlur={saveBrandColors}
+                    className={inputClass}
+                    placeholder="#FFFBF2"
+                  />
+                </div>
+              </div>
+            </div>
+            <div className="flex gap-2">
+              {Object.entries(BUSINESS_TYPE_PRESETS).map(([type, colors]) => (
+                <button
+                  key={type}
+                  onClick={() => setLocalBrandColors(colors)}
+                  className="flex-1 px-2 py-1.5 text-xs font-semibold rounded-lg border transition-colors
+                    hover:bg-secondary/50"
+                  style={{ 
+                    borderColor: colors.primary,
+                    color: colors.primary,
+                    background: `${colors.primary}10`
+                  }}
+                >
+                  {type.charAt(0).toUpperCase() + type.slice(1)}
+                </button>
+              ))}
+            </div>
+          </div>
+        </Section>
+
+        {/* BACKGROUND BANNER */}
+        <Section section={sections.find((s) => s.id === 'background')!}>
+          <div className="space-y-3">
+            <p className="text-xs text-muted-foreground">Displayed at the top of your storefront page.</p>
+            
+            {/* Type Selector */}
+            <div>
+              <label className="text-xs font-semibold text-foreground mb-1 block">Banner Type</label>
+              <div className="flex gap-2">
+                {(['gradient', 'image', 'pattern'] as const).map((type) => (
+                  <button
+                    key={type}
+                    onClick={() => setLocalBackgroundBanner({ ...localBackgroundBanner, type })}
+                    className={`flex-1 px-3 py-2 text-xs font-semibold rounded-lg border transition-colors ${
+                      localBackgroundBanner.type === type
+                        ? 'bg-primary text-primary-foreground border-primary'
+                        : 'text-muted-foreground border-border hover:bg-secondary/50'
+                    }`}
+                  >
+                    {type.charAt(0).toUpperCase() + type.slice(1)}
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            {/* Gradient Options */}
+            {localBackgroundBanner.type === 'gradient' && (
+              <div className="grid grid-cols-2 gap-2">
+                <div>
+                  <label className="text-xs font-semibold text-foreground mb-1 block">Start Color</label>
+                  <div className="flex items-center gap-2">
+                    <input
+                      type="color"
+                      value={localBackgroundBanner.gradient?.[0] || '#B37C1C'}
+                      onChange={(e) => setLocalBackgroundBanner({ 
+                        ...localBackgroundBanner, 
+                        gradient: [e.target.value, localBackgroundBanner.gradient?.[1] || '#1a1a2e'] 
+                      })}
+                      className="w-8 h-8 rounded border border-border cursor-pointer"
+                    />
+                    <input
+                      type="text"
+                      value={localBackgroundBanner.gradient?.[0] || '#B37C1C'}
+                      onChange={(e) => setLocalBackgroundBanner({ 
+                        ...localBackgroundBanner, 
+                        gradient: [e.target.value, localBackgroundBanner.gradient?.[1] || '#1a1a2e'] 
+                      })}
+                      onBlur={saveBackgroundBanner}
+                      className={inputClass}
+                    />
+                  </div>
+                </div>
+                <div>
+                  <label className="text-xs font-semibold text-foreground mb-1 block">End Color</label>
+                  <div className="flex items-center gap-2">
+                    <input
+                      type="color"
+                      value={localBackgroundBanner.gradient?.[1] || '#1a1a2e'}
+                      onChange={(e) => setLocalBackgroundBanner({ 
+                        ...localBackgroundBanner, 
+                        gradient: [localBackgroundBanner.gradient?.[0] || '#B37C1C', e.target.value] 
+                      })}
+                      className="w-8 h-8 rounded border border-border cursor-pointer"
+                    />
+                    <input
+                      type="text"
+                      value={localBackgroundBanner.gradient?.[1] || '#1a1a2e'}
+                      onChange={(e) => setLocalBackgroundBanner({ 
+                        ...localBackgroundBanner, 
+                        gradient: [localBackgroundBanner.gradient?.[0] || '#B37C1C', e.target.value] 
+                      })}
+                      onBlur={saveBackgroundBanner}
+                      className={inputClass}
+                    />
+                  </div>
+                </div>
+              </div>
+            )}
+
+            {/* Image Upload */}
+            {localBackgroundBanner.type === 'image' && (
+              <div>
+                <label className="text-xs font-semibold text-foreground mb-1.5 block">Banner Image</label>
+                <div
+                  onClick={() => bannerInputRef.current?.click()}
+                  className="w-full h-32 rounded-lg border-2 border-dashed border-border hover:border-primary/40 flex items-center justify-center cursor-pointer overflow-hidden transition-colors bg-secondary/30"
+                >
+                  {uploadingBanner ? (
+                    <Loader2 size={20} className="animate-spin text-muted-foreground" />
+                  ) : localBackgroundBanner.url ? (
+                    <img src={localBackgroundBanner.url} alt="Banner" className="w-full h-full object-cover" />
+                  ) : (
+                    <div className="text-center">
+                      <Upload size={24} className="mx-auto text-muted-foreground/40" />
+                      <p className="text-xs text-muted-foreground mt-1">Click to upload banner image</p>
+                    </div>
+                  )}
+                </div>
+                <input ref={bannerInputRef} type="file" accept="image/*" onChange={handleBannerUpload} className="hidden" />
+              </div>
+            )}
+
+            {/* Pattern Options */}
+            {localBackgroundBanner.type === 'pattern' && (
+              <div>
+                <label className="text-xs font-semibold text-foreground mb-1 block">Pattern SVG</label>
+                <textarea
+                  value={localBackgroundBanner.pattern || ''}
+                  onChange={(e) => setLocalBackgroundBanner({ ...localBackgroundBanner, pattern: e.target.value })}
+                  onBlur={saveBackgroundBanner}
+                  placeholder='<svg>...</svg> or paste SVG markup'
+                  rows={3}
+                  className={`${inputClass} font-mono text-xs resize-none`}
+                />
+                <p className="text-xs text-muted-foreground">Paste SVG pattern markup. Will be used as repeating background.</p>
+              </div>
+            )}
+
+            <button
+              onClick={saveBackgroundBanner}
+              className="w-full px-3 py-2 bg-primary text-primary-foreground rounded-lg font-semibold text-xs hover:bg-primary/90 transition-colors"
+            >
+              Save Background
+            </button>
+          </div>
+        </Section>
+
+        {/* ABOUT US */}
+        <Section section={sections.find((s) => s.id === 'about')!}>
+          <div className="space-y-3">
+            <p className="text-xs text-muted-foreground">Shown in the hero section of your storefront.</p>
+            <div>
+              <label className="text-xs font-semibold text-foreground mb-1 block">About Us Text</label>
+              <textarea
+                value={localAboutUsText}
+                onChange={(e) => handleAboutUsChange(e.target.value)}
+                onBlur={saveAboutUs}
+                placeholder="Tell customers about your store, mission, and values..."
+                rows={4}
+                maxLength={500}
+                className={`${inputClass} resize-none`}
+              />
+              <p className="text-xs text-muted-foreground mt-1">{localAboutUsText.length}/500</p>
+            </div>
+          </div>
+        </Section>
+
         {/* HERO SECTION */}
         <Section section={sections.find((s) => s.id === 'hero')!}>
           <div className="space-y-3">
@@ -484,6 +856,27 @@ const StorefrontEditorPanel = ({
                 )}
               </div>
               <input ref={heroInputRef} type="file" accept="image/*,video/*" onChange={handleHeroUpload} className="hidden" />
+            </div>
+
+            {/* Feature Image */}
+            <div>
+              <label className="text-xs font-semibold text-foreground mb-1.5 block">Feature Image (replaces hero media on storefront)</label>
+              <div
+                onClick={() => featureImageInputRef.current?.click()}
+                className="w-full h-32 rounded-lg border-2 border-dashed border-border hover:border-primary/40 flex items-center justify-center cursor-pointer overflow-hidden transition-colors bg-secondary/30"
+              >
+                {uploadingFeatureImage ? (
+                  <Loader2 size={20} className="animate-spin text-muted-foreground" />
+                ) : localFeatureImageUrl ? (
+                  <img src={localFeatureImageUrl} alt="Feature" className="w-full h-full object-cover" />
+                ) : (
+                  <div className="text-center">
+                    <Image size={24} className="mx-auto text-muted-foreground/40" />
+                    <p className="text-xs text-muted-foreground mt-1">Click to upload feature image</p>
+                  </div>
+                )}
+              </div>
+              <input ref={featureImageInputRef} type="file" accept="image/*" onChange={handleFeatureImageUpload} className="hidden" />
             </div>
 
             {/* Hero Title */}
@@ -664,6 +1057,30 @@ const StorefrontEditorPanel = ({
             ) : null}
           </div>
         </Section>
+
+        {/* SHOW DEALS SECTION TOGGLE */}
+        <div className="border-b border-border">
+          <div className="px-4 py-3 flex items-center justify-between">
+            <div className="flex items-center gap-2">
+              <Sliders size={18} className="text-muted-foreground" />
+              <span className="text-xs font-semibold text-foreground">Show Deals Section on Storefront</span>
+            </div>
+            <button
+              onClick={toggleShowDeals}
+              className={`relative inline-flex h-6 w-11 items-center rounded-full transition-colors focus:outline-none focus:ring-2 focus:ring-primary/40 ${
+                localShowDealsSection ? 'bg-primary' : 'bg-secondary/50'
+              }`}
+              role="switch"
+              aria-checked={localShowDealsSection}
+            >
+              <span
+                className={`inline-block h-4 w-4 transform rounded-full bg-white transition-transform ${
+                  localShowDealsSection ? 'translate-x-6' : 'translate-x-1'
+                }`}
+              />
+            </button>
+          </div>
+        </div>
 
         {/* AUTO CONTENT */}
         <Section section={sections.find((s) => s.id === 'content')!}>

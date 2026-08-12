@@ -25,7 +25,7 @@ interface Conversation {
   participant_b: string | null;
   last_message: string | null;
   last_message_at: string | null;
-  context_order_id: number | null;
+  order_id: number | null;
   created_at: string;
   vendor_actor?: {
     id: string;
@@ -828,10 +828,10 @@ const Messages = () => {
                         : "")}
                   </p>
                   <div className="flex gap-1.5 mt-1">
-                    {thread.context_order_id && (
+                    {thread.order_id && (
                       <Badge variant="secondary" className="text-[10px] px-1.5 py-0 border-0"
                         style={{ backgroundColor: "#0F1A35", color: "#FFFBF2" }}>
-                        📦 Order #{thread.context_order_id}
+                        📦 Order #{thread.order_id}
                       </Badge>
                     )}
                   </div>

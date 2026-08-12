@@ -1,0 +1,283 @@
+/**
+ * Global Reduced Motion Styles
+ * 
+ * Respects user's prefers-reduced-motion preference
+ * Provides gentler, non-vestibular alternatives to motion
+ * 
+ * Philosophy: Reduced motion ≠ no motion
+ * - Keep opacity/color transitions (aid comprehension)
+ * - Replace slides/springs/parallax with cross-fades
+ * - Drop elastic/overshoot/bounce
+ * - Disable auto-playing animations
+ */
+
+@media (prefers-reduced-motion: reduce) {
+  /* 
+   * Global animation overrides
+   * Framer Motion respects this via reducedMotion config
+   * But we add CSS fallbacks for non-FM animations
+   */
+  
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+
+  /* 
+   * Keep these properties animated - they aid comprehension
+   * without vestibular triggers
+   */
+  *,
+  *::before,
+  *::after {
+    /* Allow opacity and color transitions */
+    transition-property: 
+      opacity,
+      color,
+      background-color,
+      border-color,
+      fill,
+      stroke,
+      box-shadow,
+      text-shadow !important;
+  }
+
+  /* Disable transform animations globally */
+  *,
+  *::before,
+  *::after {
+    transform: none !important;
+    animation: none !important;
+  }
+
+  /* 
+   * Specific component overrides
+   * These target common patterns in the codebase
+   */
+
+  /* Framer Motion AnimatePresence exit animations */
+  [data-framer-exit] {
+    transition: opacity 150ms ease-out !important;
+    transform: none !important;
+  }
+
+  /* Modals/Dialogs - cross-fade instead of zoom/slide */
+  [data-radix-dialog-content],
+  [role="dialog"],
+  .fixed.inset-0.z-50 > div:first-child {
+    animation: none !important;
+    transition: opacity 150ms ease-out !important;
+    transform: none !important;
+  }
+
+  /* Sheets/Drawers - cross-fade instead of slide */
+  [data-radix-dialog-content][data-side],
+  [data-vaul-drawer-content],
+  .fixed.inset-x-0.bottom-0 {
+    animation: none !important;
+    transition: opacity 150ms ease-out !important;
+    transform: none !important;
+  }
+
+  /* Toasts - cross-fade instead of slide */
+  [data-sonner-toast],
+  [data-radix-toast-root] {
+    animation: none !important;
+    transition: opacity 150ms ease-out, visibility 150ms !important;
+    transform: none !important;
+  }
+
+  /* Dropdowns/Popovers - cross-fade instead of scale */
+  [data-radix-dropdown-menu-content],
+  [data-radix-popover-content],
+  [data-radix-hover-card-content],
+  [data-radix-select-content] {
+    animation: none !important;
+    transition: opacity 100ms ease-out !important;
+    transform: none !important;
+  }
+
+  /* Hover/tap feedback - instant, no transition */
+  button:active,
+  [role="button"]:active,
+  a:active {
+    transition: none !important;
+    transform: scale(0.98) !important;
+  }
+
+  /* Loading spinners - keep rotation but slower */
+  .animate-spin,
+  [class*="spinner"] {
+    animation: spin 2s linear infinite !important;
+  }
+
+  /* Pulse animations - slow down significantly */
+  .animate-pulse,
+  [class*="pulse"] {
+    animation: pulse 3s ease-in-out infinite !important;
+  }
+
+  /* Bounce animations - disable */
+  .animate-bounce,
+  [class*="bounce"] {
+    animation: none !important;
+  }
+
+  /* Page transitions - instant */
+  .page-transition,
+  [class*="page-transition"] {
+    transition: opacity 100ms ease-out !important;
+  }
+
+  /* List/grid stagger - disable */
+  .stagger-children > * {
+    animation: none !important;
+    opacity: 1 !important;
+  }
+
+  /* Scroll-triggered animations - disable */
+  [data-framer-scroll] {
+    animation: none !important;
+    opacity: 1 !important;
+  }
+
+  /* Parallax - disable */
+  [style*="parallax"],
+  [class*="parallax"] {
+    transform: none !important;
+  }
+
+  /* FAB/Floating buttons - no float animation */
+  .fixed.bottom-6.right-6,
+  [class*="fixed"][class*="bottom-6"][class*="right-6"] {
+    animation: none !important;
+    transition: opacity 150ms ease-out !important;
+  }
+
+  /* Carousel/slider - instant snap */
+  [data-embla-root],
+  [class*="carousel"],
+  [class*="slider"] {
+    scroll-behavior: auto !important;
+  }
+
+  /* Accordion - instant */
+  [data-radix-accordion-content] {
+    transition: opacity 150ms ease-out !important;
+    max-height: none !important;
+  }
+
+  /* Tabs - instant */
+  [data-radix-tabs-content] {
+    transition: opacity 100ms ease-out !important;
+  }
+
+  /* Tooltips - instant show/hide */
+  [data-radix-tooltip-content] {
+    transition: opacity 100ms ease-out !important;
+  }
+
+  /* Progress/Loading bars - keep but slower */
+  progress,
+  [role="progressbar"],
+  [class*="progress"] {
+    transition: width 300ms ease-out !important;
+  }
+
+  /* Skeleton loaders - keep pulse but slower */
+  .animate-pulse,
+  [class*="skeleton"] {
+    animation: skeleton-pulse 2s ease-in-out infinite !important;
+  }
+
+  /* Reduced transparency support */
+  @media (prefers-reduced-transparency: reduce) {
+    .bg-opacity-60,
+    .bg-opacity-70,
+    .bg-opacity-80,
+    .backdrop-blur,
+    [class*="backdrop-blur"] {
+      backdrop-filter: none !important;
+      background-color: white !important;
+    }
+  }
+
+  /* High contrast support */
+  @media (prefers-contrast: more) {
+    .border-border,
+    [class*="border-border"] {
+      border-color: currentColor !important;
+    }
+    .text-muted-foreground {
+      color: inherit !important;
+    }
+  }
+}
+
+/* Keyframes for reduced-motion alternatives */
+@keyframes spin {
+  from { transform: rotate(0deg); }
+  to { transform: rotate(360deg); }
+}
+
+@keyframes pulse {
+  0%, 100% { opacity: 1; }
+  50% { opacity: 0.5; }
+}
+
+@keyframes skeleton-pulse {
+  0% { background-position: -200% 0; }
+  100% { background-position: 200% 0; }
+}
+
+/* 
+ * Utility classes for opt-in reduced motion
+ * Use these when you want explicit control
+ */
+
+.reduce-motion {
+  @media (prefers-reduced-motion: reduce) {
+    animation: none !important;
+    transition: opacity 150ms ease-out !important;
+    transform: none !important;
+  }
+}
+
+.reduce-motion-crossfade {
+  @media (prefers-reduced-motion: reduce) {
+    transition: opacity 150ms ease-out !important;
+  }
+}
+
+.reduce-motion-instant {
+  @media (prefers-reduced-motion: reduce) {
+    transition: none !important;
+  }
+}
+
+/* 
+ * Motion-safe utilities
+ * Use these for animations that should ONLY run when motion is OK
+ */
+
+.motion-safe {
+  @media (prefers-reduced-motion: reduce) {
+    display: none !important;
+  }
+}
+
+.motion-safe-transform {
+  @media (prefers-reduced-motion: reduce) {
+    transform: none !important;
+  }
+}
+
+.motion-safe-animation {
+  @media (prefers-reduced-motion: reduce) {
+    animation: none !important;
+  }
+}

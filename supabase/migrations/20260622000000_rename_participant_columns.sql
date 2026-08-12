@@ -1,24 +1,24 @@
--- Rename participant columns to match application code expectations
--- Drop existing indexes first
+-- Rename context_order_id to order_id for consistency
+-- Drop existing indexes if they exist with old names
 DROP INDEX IF EXISTS conversations_participant_a_idx;
 DROP INDEX IF EXISTS conversations_participant_b_idx;
 
--- Rename the columns
-ALTER TABLE public.conversations
-RENAME COLUMN participant_a TO participant_1;
+-- Rename context_order_id to order_id (if it still exists)
+DO $$
+BEGIN
+  IF EXISTS (
+    SELECT 1 FROM information_schema.columns 
+    WHERE table_name = 'conversations' AND column_name = 'context_order_id'
+  ) THEN
+    ALTER TABLE public.conversations
+    RENAME COLUMN context_order_id TO order_id;
+  END IF;
+END $$;
 
-ALTER TABLE public.conversations
-RENAME COLUMN participant_b TO participant_2;
+-- Indexes already created with correct names in setup_messaging.sql
+-- (participant_1, participant_2)
 
--- Rename context_order_id to order_id for consistency
-ALTER TABLE public.conversations
-RENAME COLUMN context_order_id TO order_id;
-
--- Recreate indexes with new column names
-CREATE INDEX IF NOT EXISTS conversations_participant_1_idx ON public.conversations(participant_1);
-CREATE INDEX IF NOT EXISTS conversations_participant_2_idx ON public.conversations(participant_2);
-
--- Update RLS policy to use correct column names
+-- Update RLS policy to use correct column names (in case it was created with old names)
 DROP POLICY IF EXISTS "allow_conversations_select" ON public.conversations;
 
 CREATE POLICY "allow_conversations_select"

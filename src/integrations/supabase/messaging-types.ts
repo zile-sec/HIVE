@@ -31,7 +31,7 @@ export interface Conversation {
   guest_tracking_token: string | null;
   last_message: string | null;
   last_message_at: string | null;
-  context_order_id: number | null;
+  order_id: number | null;
   created_at: string;
   updated_at: string;
   // Phase 2 additions

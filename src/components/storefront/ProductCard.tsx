@@ -13,6 +13,8 @@ import {
   BadgeCheck,
   Truck,
 } from "lucide-react";
+import { transitions, shadows, brandRing } from "@/lib/spring-tokens";
+import { useReducedMotion } from "@/hooks/use-reduced-motion";
 
 interface ProductVariant {
   id: string;
@@ -56,13 +58,13 @@ const locLabel = (l?: string | null) =>
 
 const getBadgeStyles = (tag?: string) => {
   const styles: Record<string, { bg: string; text: string; emoji: string }> = {
-    "Most Popular": { bg: "bg-red-500", text: "text-white", emoji: "🔥" },
-    "Best Value": { bg: "bg-emerald-500", text: "text-white", emoji: "💰" },
-    Premium: { bg: "bg-amber-500", text: "text-white", emoji: "⭐" },
-    Starter: { bg: "bg-blue-500", text: "text-white", emoji: "⚡" },
+    "Most Popular": { bg: "bg-red-500/85", text: "text-white", emoji: "🔥" },
+    "Best Value": { bg: "bg-emerald-500/85", text: "text-white", emoji: "💰" },
+    Premium: { bg: "bg-amber-500/85", text: "text-white", emoji: "⭐" },
+    Starter: { bg: "bg-blue-500/85", text: "text-white", emoji: "⚡" },
   };
 
-  return styles[tag || ""] || { bg: "bg-slate-400", text: "text-white", emoji: "•" };
+  return styles[tag || ""] || { bg: "bg-slate-400/85", text: "text-white", emoji: "•" };
 };
 
 const calculateDiscount = (price?: number | null, oldPrice?: number | null) => {
@@ -96,6 +98,7 @@ const ProductCard = ({
 }: ProductCardProps) => {
   const [showDetailsModal, setShowDetailsModal] = useState(false);
   const [selectedVariant, setSelectedVariant] = useState<ProductVariant | null>(variant || null);
+  const { prefersReducedMotion } = useReducedMotion();
 
   const displayTitle = selectedVariant?.title || product_name || "Product";
   const displayPrice = selectedVariant?.price ?? price ?? 0;
@@ -114,6 +117,12 @@ const ProductCard = ({
     displayOldPrice && displayOldPrice % 1 === 0
       ? displayOldPrice.toFixed(0)
       : displayOldPrice?.toFixed(2);
+
+  const cardTransition = prefersReducedMotion ? { opacity: 0, y: 15 } : { opacity: 0, y: 15 };
+  const cardAnimate = prefersReducedMotion ? { opacity: 1, y: 0 } : { opacity: 1, y: 0 };
+  const cardTransitionConfig = prefersReducedMotion ? transitions.reduced : transitions.gentle;
+  const cardBaseShadow = isFeatured ? `${shadows.cardFeatured}, 0 0 0 1px ${brandRing.subtle}` : shadows.cardBase;
+  const cardHoverShadow = isFeatured ? `${shadows.cardFeatured}, 0 0 0 1px ${brandRing.strong}` : shadows.cardHover;
 
   const handleDetailsClick = () => {
     setShowDetailsModal(true);
@@ -140,13 +149,18 @@ const ProductCard = ({
   return (
     <>
       <motion.div
-        initial={{ opacity: 0, y: 15 }}
-        animate={{ opacity: 1, y: 0 }}
-        className={`bg-card rounded-xl overflow-hidden flex flex-col border transition-colors shadow-sm h-full ${
-          isFeatured ? "border-primary/40 ring-2 ring-primary/20 shadow-lg" : "border-border hover:border-primary/40"
-        } ${disabled ? "opacity-60" : ""}`}
+        initial={cardTransition}
+        animate={cardAnimate}
+        transition={cardTransitionConfig}
+        whileHover={prefersReducedMotion ? undefined : { y: -3, boxShadow: cardHoverShadow }}
+        className={`bg-card rounded-2xl overflow-hidden flex flex-col h-full ${
+          disabled ? "opacity-60" : ""
+        }`}
+        style={{ boxShadow: cardBaseShadow, '--brand-primary': 'var(--brand-primary, #B37C1C)', '--brand-secondary': 'var(--brand-secondary, #D4A574)' }}
       >
-        <div className="relative h-36 sm:h-40 bg-gradient-to-br from-secondary to-muted flex items-center justify-center overflow-hidden">
+        <div className="relative h-36 sm:h-40 bg-gradient-to-br from-secondary to-muted flex items-center justify-center overflow-hidden"
+             style={{ background: 'var(--brand-primary-lighter, #B37C1C15)' }}
+           >
           {image_url ? (
             <img src={image_url} alt={displayTitle} className="w-full h-full object-cover" />
           ) : (
@@ -155,14 +169,16 @@ const ProductCard = ({
             </div>
           )}
 
+          <div className="absolute inset-x-0 bottom-0 h-16 bg-gradient-to-t from-black/25 to-transparent" />
+
           <div className="absolute top-2 left-2 flex flex-col gap-1 max-w-[75%]">
             {discountPercent > 0 && (
-              <span className="bg-primary text-primary-foreground text-[10px] font-bold px-2 py-0.5 rounded-md w-fit">
+              <span className="bg-black/55 backdrop-blur-md text-white text-[10px] font-bold px-2 py-0.5 rounded-md w-fit">
                 -{discountPercent}% OFF
               </span>
             )}
             {displayTag && (
-              <span className={`${badgeStyle.bg} ${badgeStyle.text} text-[10px] font-bold px-2 py-0.5 rounded-md w-fit flex items-center gap-1`}>
+              <span className={`${badgeStyle.bg} ${badgeStyle.text} backdrop-blur-md text-[10px] font-bold px-2 py-0.5 rounded-md w-fit flex items-center gap-1`}>
                 <span>{badgeStyle.emoji}</span>
                 <span className="truncate">{displayTag}</span>
               </span>
@@ -172,13 +188,13 @@ const ProductCard = ({
           <button
             type="button"
             aria-label="Save item"
-            className="absolute top-2 right-2 w-8 h-8 rounded-full bg-card/85 backdrop-blur-sm flex items-center justify-center border border-border hover:bg-background transition-colors"
+            className="absolute top-2 right-2 w-8 h-8 rounded-full bg-white/80 backdrop-blur-md flex items-center justify-center border border-white/40 hover:bg-white transition-colors"
           >
             <Heart size={16} className="text-muted-foreground" />
           </button>
 
           {review_count > 0 && (
-            <div className="absolute bottom-2 left-2 flex items-center gap-1 bg-foreground/75 backdrop-blur-sm text-primary-foreground text-[11px] font-bold px-2 py-0.5 rounded-md">
+            <div className="absolute bottom-2 left-2 flex items-center gap-1 bg-black/55 backdrop-blur-md text-white text-[11px] font-bold px-2 py-0.5 rounded-md">
               <Star size={11} className="fill-yellow-400 text-yellow-400" />
               {rating} ({review_count})
             </div>
@@ -199,7 +215,7 @@ const ProductCard = ({
           </p>
 
           <div className="flex items-baseline gap-2 mb-1 flex-wrap">
-            <span className="text-primary font-bold text-base">ZMW {formattedPrice}</span>
+            <span className="text-primary font-bold text-base" style={{ color: 'var(--brand-primary)' }}>ZMW {formattedPrice}</span>
             {displayOldPrice && displayOldPrice > displayPrice && (
               <span className="text-xs text-muted-foreground line-through">ZMW {formattedOldPrice}</span>
             )}
@@ -247,8 +263,9 @@ const ProductCard = ({
               className={`w-full flex items-center justify-center gap-1.5 text-xs py-2.5 px-3 rounded-lg font-bold transition-all ${
                 disabled
                   ? "bg-muted text-muted-foreground cursor-not-allowed"
-                  : "bg-[linear-gradient(135deg,#B37C1C_0%,#000000_100%)] text-white shadow-lg hover:shadow-xl hover:scale-[1.02]"
+                  : "bg-[var(--brand-primary)] text-white shadow-lg hover:shadow-xl hover:scale-[1.02]"
               }`}
+              style={{ background: disabled ? undefined : 'var(--brand-primary)' }}
             >
               <ShoppingCart size={14} />
               {isService ? "BOOK ORDER" : "BUY NOW"}
@@ -295,6 +312,7 @@ const ProductCard = ({
               initial={{ scale: 0.95, opacity: 0 }}
               animate={{ scale: 1, opacity: 1 }}
               exit={{ scale: 0.95, opacity: 0 }}
+              transition={transitions.ui}
               onClick={(e) => e.stopPropagation()}
               className="w-full max-w-2xl bg-white rounded-2xl overflow-hidden shadow-2xl max-h-[90vh] overflow-y-auto"
             >

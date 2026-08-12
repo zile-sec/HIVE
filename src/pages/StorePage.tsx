@@ -1,26 +1,32 @@
 import { useState, useEffect, useMemo } from "react";
 import { useParams, useNavigate } from "react-router-dom";
 import { motion, AnimatePresence } from "framer-motion";
-import {
-  ArrowLeft, Search, ChevronDown, SortAsc, Package, ShoppingCart
-} from "lucide-react";
+import { Search, ChevronDown, SortAsc, Package, ShoppingCart } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
+import { useAuth } from "@/hooks/useAuth";
+import { useStoreCart } from "@/hooks/useStoreCart";
 import HoneycombBackground from "@/components/HoneycombBackground";
 import Header from "@/components/Header";
 import CheckoutDrawer from "@/components/CheckoutDrawer";
 import CartDrawer from "@/components/CartDrawer";
-import ProductCard from "@/components/storefront/ProductCard";
 import StorefrontBot from "@/components/storefront/StorefrontBot";
-import HeroSectionRefined from "@/components/storefront/HeroSectionRefined";
-import {
-  TrustBar, ActivityFeed, HowItWorks, WhatYouGet,
-  AvailabilityStatus, ReviewsSection, FullOfferGrid
-} from "@/components/storefront/StorefrontSections";
-import { useStoreCart } from "@/hooks/useStoreCart";
-import { useAuth } from "@/hooks/useAuth";
-import { loadCampaigns } from "@/lib/promoEngine";
+import ProductCard from "@/components/storefront/ProductCard";
+import HeroSection from "@/components/storefront/HeroSection";
+import AdsSpecialOffers from "@/components/storefront/AdsSpecialOffers";
+import StoreInfoSection from "@/components/storefront/StoreInfoSection";
+import { ReviewsSection } from "@/components/storefront/StorefrontSections";
 import { generateVariants } from "@/lib/variantGenerator";
 import { toast } from "sonner";
+import {
+  fetchStorefrontConfig,
+  getAboutUsText,
+  getFeatureImage,
+  getPromos,
+  getShowDealsSection,
+  type StorefrontConfig,
+} from "@/lib/storefrontConfig";
+import { transitions } from "@/lib/spring-tokens";
+import { useReducedMotion } from "@/hooks/use-reduced-motion";
 
 interface ProductVariant {
   id: string;
@@ -35,12 +41,12 @@ interface ProductVariant {
 
 interface StoreInfo {
   id: number;
-  brand_name: string | null;
-  business_type: string | null;
-  description: string | null;
-  banner_url: string | null;
+  brand_name: string;
+  business_type?: string | null;
+  description?: string | null;
+  banner_url?: string | null;
   logo_url?: string | null;
-  whatsapp_number: string | null;
+  whatsapp_number?: string | null;
   store_slug?: string | null;
   owner_user_id?: string | null;
 }
@@ -60,12 +66,22 @@ interface OfferItem {
   variants?: ProductVariant[];
 }
 
+type SortOption = "newest" | "popular" | "price-low" | "price-high";
+
+const sortLabels: Record<SortOption, string> = {
+  newest: "Newest",
+  popular: "Popular",
+  "price-low": "Price: Low to High",
+  "price-high": "Price: High to Low",
+};
 
 const StorePage = () => {
   const { storeKey } = useParams();
   const navigate = useNavigate();
   const { user, profile } = useAuth();
+  const { prefersReducedMotion } = useReducedMotion();
   const [store, setStore] = useState<StoreInfo | null>(null);
+  const [config, setConfig] = useState<StorefrontConfig | null>(null);
   const [items, setItems] = useState<OfferItem[]>([]);
   const [loading, setLoading] = useState(true);
   const [selectedItem, setSelectedItem] = useState<any>(null);
@@ -73,10 +89,13 @@ const StorePage = () => {
   const [cartOpen, setCartOpen] = useState(false);
   const [searchQuery, setSearchQuery] = useState("");
   const [filter, setFilter] = useState<"all" | "products" | "services">("all");
-  const [sortBy, setSortBy] = useState<"newest" | "popular" | "price-low" | "price-high">("newest");
+  const [sortBy, setSortBy] = useState<SortOption>("newest");
   const [showFilters, setShowFilters] = useState(false);
-  const [sellerOrdersLeft, setSellerOrdersLeft] = useState<number>(1);
   const { addItem, itemCount } = useStoreCart(store?.id ?? null);
+
+  const gridTransition = { opacity: 0 };
+  const gridAnimate = { opacity: 1 };
+  const gridTransitionConfig = prefersReducedMotion ? transitions.reduced : transitions.gentle;
 
   useEffect(() => {
     if (!storeKey) return;
@@ -120,23 +139,23 @@ const StorePage = () => {
         });
 
         setItems(itemsWithVariants as unknown as OfferItem[]);
-
-        if (s.owner_user_id) {
-          const { data: ownerProf } = await supabase
-            .from("profiles")
-            .select("pulse_credits")
-            .eq("user_id", s.owner_user_id)
-            .maybeSingle();
-          setSellerOrdersLeft(Number((ownerProf as any)?.pulse_credits ?? 0));
-        }
       }
       setLoading(false);
     })();
   }, [storeKey]);
 
-  const sellerHasCapacity = sellerOrdersLeft > 0;
+  useEffect(() => {
+    if (!store?.id) return;
+    let cancelled = false;
+    fetchStorefrontConfig(store.id).then((cfg) => {
+      if (!cancelled) setConfig(cfg);
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [store?.id]);
 
-  // Filter & Search - VARIANTS ONLY
+  // Filter, Search & Sort - VARIANTS ONLY
   const filteredVariants = useMemo(() => {
     // Flatten all variants from all products and track parent product
     const allVariants: Array<ProductVariant & { baseProductName: string; baseProductImage: string; baseItemType: string; baseProductVariants: ProductVariant[] }> = [];
@@ -155,11 +174,13 @@ const StorePage = () => {
       }
     });
 
-    // Filter by search query
+    // Filter by search query and product/service type
+    const searchLower = searchQuery.trim().toLowerCase();
     const result = allVariants.filter((v) => {
-      const searchLower = searchQuery.toLowerCase();
+      if (filter === "products" && v.baseItemType === "service") return false;
+      if (filter === "services" && v.baseItemType !== "service") return false;
       return (
-        !searchQuery ||
+        !searchLower ||
         v.title.toLowerCase().includes(searchLower) ||
         v.baseProductName.toLowerCase().includes(searchLower) ||
         v.description.toLowerCase().includes(searchLower) ||
@@ -168,45 +189,12 @@ const StorePage = () => {
       );
     });
 
-    // Sort by price (low to high) by default
-    return result.sort((a, b) => a.price - b.price);
-  }, [items, searchQuery]);
-
-  // Stats
-  const stats = {
-    total: items.length,
-    products: items.filter((i) => i.item_type !== "service").length,
-    services: items.filter((i) => i.item_type === "service").length,
-    avgRating: 4.8,
-  };
-
-  const handleBuyNow = (item: OfferItem) => {
-    setSelectedItem({
-      id: item.id,
-      item_name: item.product_name || "Item",
-      price: item.price || 0,
-      image_url: item.image_url,
-      store_name: store?.brand_name || "Store",
-      sme_id: store?.id,
-      store_id: store?.id,
-      store_whatsapp: store?.whatsapp_number || null,
-      item_type: item.item_type,
-      duration: item.duration,
-      location_type: item.location_type,
-    });
-    setDrawerOpen(true);
-  };
-
-  const handleAddToCart = (item: OfferItem) => {
-    addItem({
-      offer_id: item.id,
-      item_name: item.product_name || "Item",
-      unit_price: item.price || 0,
-      image_url: item.image_url,
-      item_type: item.item_type ?? "physical",
-    });
-    toast.success("✅ Done! Your update is live.");
-  };
+    // Sort by the selected option (newest/popular keep DB order)
+    const sorted = [...result];
+    if (sortBy === "price-low") sorted.sort((a, b) => a.price - b.price);
+    if (sortBy === "price-high") sorted.sort((a, b) => b.price - a.price);
+    return sorted;
+  }, [items, searchQuery, filter, sortBy]);
 
   const handleMessageStore = async () => {
     if (!user || !profile?.id) { toast.error("Sign in to message this store."); navigate("/login"); return; }
@@ -271,6 +259,10 @@ const StorePage = () => {
     }
   };
 
+  const scrollToProducts = () => {
+    document.querySelector('[data-section=filter-products]')?.scrollIntoView({ behavior: 'smooth' });
+  };
+
   if (loading) {
     return (
       <div className="min-h-screen flex items-center justify-center bg-background">
@@ -298,68 +290,133 @@ const StorePage = () => {
       <Header />
 
       <main className="relative z-10">
-        {/* SECTION 2: HERO SECTION - Refined Canva Design */}
+        {/* SECTION: HERO */}
         {store && (
-          <HeroSectionRefined
+          <HeroSection
             storeName={store.brand_name || 'Store'}
-            storeLogoUrl={store.logo_url}
-            heroTitle="Curated Premium Selection"
-            heroSubtitle={store.description || 'Premium Quality, Fast Delivery'}
-            heroImageUrl={store.banner_url || (store as any).hero_image_url}
-            totalItems={items.length}
-            rating={4.8}
-            onShopClick={() => document.querySelector('[data-section=featured-products]')?.scrollIntoView({ behavior: 'smooth' })}
-            onContactClick={handleMessageStore}
+            bannerUrl={store.banner_url || undefined}
+            logoUrl={store.logo_url || undefined}
+            description={store.description || undefined}
+            whatsappNumber={store.whatsapp_number || undefined}
+            featuredImageUrl={getFeatureImage(config)}
+            onMessageClick={handleMessageStore}
+            onShopClick={scrollToProducts}
           />
         )}
 
-        {/* SECTION 3: TRUST BAR */}
-        <TrustBar />
+        {/* SECTION: ADS & SPECIAL OFFERS */}
+        <AdsSpecialOffers
+          promos={getPromos(config)}
+          showDeals={getShowDealsSection(config)}
+          onShopClick={scrollToProducts}
+        />
 
-        {/* SECTION 4: ACTIVITY FEED */}
-        <ActivityFeed />
-
-        {/* SECTION 5: HOW IT WORKS */}
-        <HowItWorks businessType={store?.business_type} />
-
-        {/* SECTION 6: WHAT YOU GET */}
-        <WhatYouGet businessType={store?.business_type} />
-
-        {/* SECTION 7: AVAILABILITY STATUS */}
-        <AvailabilityStatus />
-
-        {/* SECTION 8: FEATURED PRODUCTS (Top 6 variants) */}
-        <section data-section="featured-products" className="py-12 md:py-16 lg:py-20 bg-white border-t border-border">
+        {/* SECTION: PRODUCT DISCOVERY - search, filters, sort & grid */}
+        <section data-section="filter-products" className="py-12 md:py-16 lg:py-20 bg-gradient-to-br from-secondary/30 to-background">
           <div className="max-w-7xl mx-auto px-4 md:px-8">
             <div className="space-y-8">
               <motion.div
-                initial={{ opacity: 0, y: 10 }}
-                whileInView={{ opacity: 1, y: 0 }}
+                initial={gridTransition}
+                whileInView={gridAnimate}
                 viewport={{ once: true }}
+                transition={gridTransitionConfig}
                 className="space-y-2"
               >
-                <h2 className="text-3xl md:text-4xl font-display font-bold text-foreground">Featured Products</h2>
-                <p className="text-muted-foreground text-lg">Handpicked selection of our best offerings</p>
+                <h2 className="text-3xl md:text-4xl font-display font-bold text-foreground">Shop All</h2>
+                <p className="text-muted-foreground text-lg">Explore our full selection of products and services</p>
               </motion.div>
 
+              {/* Search & Filter Controls */}
+              <div className="space-y-4">
+                {/* Search Bar */}
+                <div className="relative">
+                  <Search className="absolute left-4 top-1/2 -translate-y-1/2 text-muted-foreground" size={18} />
+                  <input
+                    value={searchQuery}
+                    onChange={(e) => setSearchQuery(e.target.value)}
+                    placeholder="Search products, services, brands..."
+                    className="w-full pl-12 pr-4 py-3 rounded-2xl bg-card border border-border text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-primary/40 text-sm md:text-base"
+                  />
+                </div>
+
+                {/* Filter Chips + Sort Dropdown */}
+                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                  <div className="flex flex-wrap items-center gap-2">
+                    {(["all", "products", "services"] as const).map((f) => (
+                      <button
+                        key={f}
+                        onClick={() => setFilter(f)}
+                        className={`px-4 py-2 rounded-full text-sm font-medium transition-colors ${
+                          filter === f
+                            ? "bg-primary text-primary-foreground shadow-lg shadow-primary/30"
+                            : "bg-card text-muted-foreground border border-border hover:text-foreground"
+                        }`}
+                      >
+                        {f === "all" ? "All" : f === "products" ? "Products" : "Services"}
+                      </button>
+                    ))}
+                  </div>
+
+                  <div className="relative self-start sm:self-auto">
+                    <button
+                      onClick={() => setShowFilters((v) => !v)}
+                      className="flex items-center gap-2 rounded-full bg-card border border-border px-4 py-2 text-sm font-medium text-foreground hover:border-primary/40 transition-colors"
+                    >
+                      <SortAsc size={16} />
+                      <span>{sortLabels[sortBy]}</span>
+                      <ChevronDown size={16} className={`transition-transform duration-200 ${showFilters ? "rotate-180" : ""}`} />
+                    </button>
+
+                    <AnimatePresence>
+                      {showFilters && (
+                        <motion.div
+                          initial={{ opacity: 0, y: -6 }}
+                          animate={{ opacity: 1, y: 0 }}
+                          exit={{ opacity: 0, y: -6 }}
+                          transition={transitions.quick}
+                          className="absolute right-0 top-full mt-2 w-56 z-40 rounded-2xl bg-card border border-border p-1 shadow-xl"
+                        >
+                          {(Object.keys(sortLabels) as Array<keyof typeof sortLabels>).map((key) => (
+                            <button
+                              key={key}
+                              onClick={() => { setSortBy(key); setShowFilters(false); }}
+                              className={`w-full rounded-xl px-4 py-2.5 text-left text-sm transition-colors ${
+                                sortBy === key
+                                  ? "bg-primary/10 text-primary font-semibold"
+                                  : "text-muted-foreground hover:bg-muted hover:text-foreground"
+                              }`}
+                            >
+                              {sortLabels[key]}
+                            </button>
+                          ))}
+                        </motion.div>
+                      )}
+                    </AnimatePresence>
+                  </div>
+                </div>
+              </div>
+
+              {/* Variants Grid */}
               {filteredVariants.length === 0 ? (
-                <div className="text-center py-12 text-muted-foreground">
-                  <p>No products available</p>
+                <div className="text-center py-20 text-muted-foreground">
+                  <Package size={48} className="mx-auto mb-4 opacity-30" />
+                  <p className="text-lg font-semibold mb-2">No items found</p>
+                  <p className="text-sm">Try adjusting your search query or filters</p>
                 </div>
               ) : (
                 <motion.div
-                  initial={{ opacity: 0 }}
-                  whileInView={{ opacity: 1 }}
+                  initial={gridTransition}
+                  whileInView={gridAnimate}
                   viewport={{ once: true }}
-                  transition={{ delay: 0.1 }}
+                  transition={{ ...gridTransitionConfig, delay: 0.1 }}
                   className="grid grid-cols-2 md:grid-cols-3 xl:grid-cols-4 gap-4 sm:gap-6"
                 >
-                  {filteredVariants.slice(0, 6).map((variant, index) => {
-                    const variantId = parseInt(variant.id.replace(/\D/g, ''), 10) || (2000 + index);
+                  {filteredVariants.map((variant, index) => {
+                    const variantId = parseInt(variant.id.replace(/\D/g, ''), 10) || (1000 + index);
                     const isFeatured = index === 1 && variant.tag === "Most Popular";
                     return (
                       <ProductCard
-                        key={`featured-${variant.id}-${index}`}
+                        key={variant.id}
                         id={variantId}
                         product_name={variant.title}
                         price={variant.price}
@@ -397,7 +454,7 @@ const StorePage = () => {
                             image_url: variant.baseProductImage,
                             item_type: variant.baseItemType === "service" ? "service" : "physical",
                           });
-                          toast.success("✅ Done! Your update is live.");
+                          toast.success("Added to cart");
                         }}
                       />
                     );
@@ -408,102 +465,27 @@ const StorePage = () => {
           </div>
         </section>
 
-        {/* SECTION 9: REVIEWS & SOCIAL PROOF */}
-        <ReviewsSection />
+        {/* SECTION: STORE INFO */}
+        <StoreInfoSection
+          storeName={store.brand_name || 'Store'}
+          aboutUsText={getAboutUsText(config, store.description)}
+          whatsappNumber={store.whatsapp_number || undefined}
+          storeImageUrl={getFeatureImage(config)}
+          onMessageClick={handleMessageStore}
+        />
 
-        {/* SECTION 10: ALL PRODUCTS GRID with search */}
-        <section className="py-8 md:py-12 bg-gradient-to-br from-secondary/30 to-background">
-          <div className="max-w-7xl mx-auto px-4 md:px-8">
-            <div className="space-y-6">
-              {/* Search & Filter Controls */}
-              <div className="space-y-4">
-                {/* Search Bar */}
-                <div className="relative">
-                  <Search className="absolute left-4 top-1/2 -translate-y-1/2 text-muted-foreground" size={18} />
-                  <input
-                    value={searchQuery}
-                    onChange={(e) => setSearchQuery(e.target.value)}
-                    placeholder="Search products, services, brands..."
-                    className="w-full pl-12 pr-4 py-3 rounded-2xl bg-card border border-border text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-primary/40 text-sm md:text-base"
-                  />
-                </div>
-
-              </div>
-
-              {/* Variants Grid */}
-              {filteredVariants.length === 0 ? (
-                <div className="text-center py-20 text-muted-foreground">
-                  <Package size={48} className="mx-auto mb-4 opacity-30" />
-                  <p className="text-lg font-semibold mb-2">No items found</p>
-                  <p className="text-sm">Try adjusting your search query</p>
-                </div>
-              ) : (
-                <motion.div
-                  initial={{ opacity: 0 }}
-                  animate={{ opacity: 1 }}
-                  transition={{ delay: 0.2 }}
-                  className="grid grid-cols-2 md:grid-cols-3 xl:grid-cols-4 gap-4 sm:gap-6"
-                >
-                  {filteredVariants.map((variant, index) => {
-                    const variantId = parseInt(variant.id.replace(/\D/g, ''), 10) || (1000 + index);
-                    return (
-                    <ProductCard
-                      key={variant.id}
-                      id={variantId}
-                      product_name={variant.title}
-                      price={variant.price}
-                      old_price={variant.originalPrice}
-                      image_url={variant.baseProductImage}
-                      category={variant.baseProductName}
-                      storeName={store?.brand_name || "The Hive Store"}
-                      stock_count={10}
-                      item_type={variant.baseItemType}
-                      description={variant.description}
-                      isService={variant.baseItemType === "service"}
-                      variant={variant as any}
-                      allVariants={variant.baseProductVariants as any}
-                      storeWhatsapp={store?.whatsapp_number || null}
-                      onBuyNow={() => {
-                        setSelectedItem({
-                          id: variantId,
-                          item_name: variant.title,
-                          price: variant.price,
-                          image_url: variant.baseProductImage,
-                          store_name: store?.brand_name || "Store",
-                          sme_id: store?.id,
-                          store_id: store?.id,
-                          store_whatsapp: store?.whatsapp_number || null,
-                          item_type: variant.baseItemType,
-                        });
-                        setDrawerOpen(true);
-                      }}
-                      onAddToCart={() => {
-                        addItem({
-                          offer_id: variantId,
-                          item_name: variant.title,
-                          unit_price: variant.price,
-                          image_url: variant.baseProductImage,
-                          item_type: variant.baseItemType === "service" ? "service" : "physical",
-                        });
-                        toast.success("✅ Done! Your update is live.");
-                      }}
-                    />
-                    );
-                  })}
-                </motion.div>
-              )}
-            </div>
-          </div>
-        </section>
+        {/* SECTION: REVIEWS & SOCIAL PROOF */}
+        <ReviewsSection storeId={store.id} />
       </main>
 
       {/* Floating Cart Button */}
       <AnimatePresence>
         {itemCount > 0 && !cartOpen && !drawerOpen && (
           <motion.button
-            initial={{ scale: 0, y: 20 }}
+            initial={{ scale: prefersReducedMotion ? 1 : 0, y: prefersReducedMotion ? 0 : 20 }}
             animate={{ scale: 1, y: 0 }}
-            exit={{ scale: 0, y: 20 }}
+            exit={{ scale: prefersReducedMotion ? 1 : 0, y: prefersReducedMotion ? 0 : 20 }}
+            transition={prefersReducedMotion ? { duration: 0.2, ease: "easeOut" } : { type: "spring", bounce: 0.2, duration: 0.4 }}
             onClick={() => setCartOpen(true)}
             className="fixed bottom-6 right-6 z-[70] flex items-center gap-2 rounded-full bg-primary px-5 py-3.5 text-primary-foreground shadow-2xl shadow-primary/40 hover:scale-105 transition-transform"
           >

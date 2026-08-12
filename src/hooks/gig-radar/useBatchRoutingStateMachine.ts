@@ -23,7 +23,7 @@ export interface RouteBatchState {
   steps: RouteStep[];
   currentStepIndex: number;
   currentStep: RouteStep | null;
-  riderId: number | null;
+  riderId: string | null;
   status: "idle" | "active_navigation" | "completed" | "failed";
   claimedAt: Date | null;
 }
@@ -54,7 +54,7 @@ export function useBatchRoutingStateMachine() {
    * Initialize batch routing when rider claims a batch.
    */
   const initializeBatch = useCallback(
-    async (batch: BatchedOrder, riderId: number) => {
+    async (batch: BatchedOrder, riderId: string) => {
       // Build step sequence
       const steps: RouteStep[] = [];
 
@@ -175,7 +175,7 @@ export function useBatchRoutingStateMachine() {
           status: "delivered",
           delivery_status: "delivered",
           delivered_at: new Date().toISOString(),
-          assigned_courier_id: state.riderId
+          assigned_runner_id: state.riderId
         })
         .eq("id", orderId);
 
@@ -216,7 +216,7 @@ export function useBatchRoutingStateMachine() {
         status: "failed",
         delivery_status: "failed",
         service_notes: reason || "Courier unable to deliver",
-        assigned_courier_id: state.riderId,
+        assigned_runner_id: state.riderId,
       })
       .eq("id", orderId);
 

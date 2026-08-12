@@ -155,13 +155,13 @@ BEGIN
   RETURNING id INTO v_order_id;
 
   -- STEP 2: Ensure conversation exists for order (handles both authenticated and guest)
-  -- For authenticated: participant_a = buyer_id, participant_b = null
-  -- For guest: participant_a = null, guest_tracking_token = tracking_token
+  -- For authenticated: participant_1 = buyer_id, participant_2 = null
+  -- For guest: participant_1 = null, guest_tracking_token = tracking_token
   BEGIN
     INSERT INTO public.conversations (
-      participant_a,
+      participant_1,
       guest_tracking_token,
-      context_order_id,
+      order_id,
       last_message,
       last_message_at
     ) VALUES (
@@ -178,7 +178,7 @@ BEGIN
     IF v_conversation_id IS NULL THEN
       SELECT id INTO v_conversation_id
       FROM public.conversations
-      WHERE context_order_id = v_order_id
+      WHERE order_id = v_order_id
       LIMIT 1;
     END IF;
 

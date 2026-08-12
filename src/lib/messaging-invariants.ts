@@ -42,8 +42,8 @@ export const validateConversationPerOrder = async (
 
     const { data: conversations, error } = await (supabase as any)
       .from("conversations")
-      .select("id, context_order_id, created_at")
-      .eq("context_order_id", orderId);
+      .select("id, order_id, created_at")
+      .eq("order_id", orderId);
 
     if (error) {
       return {

@@ -6,6 +6,7 @@ import { useAuth } from "@/hooks/useAuth";
 import { toast } from "sonner";
 import { slugify } from "@/lib/slug";
 import { saveStore } from "@/lib/ensureStore";
+import { BUSINESS_TYPE_PRESETS } from "@/lib/storefrontConfig";
 import OfferFormModalEnhanced, { OfferDraft, ItemType } from "@/components/storefront/OfferFormModalEnhanced";
 import StorefrontPreviewLiveEditorial from "@/components/storefront/StorefrontPreviewLiveEditorial";
 import StorefrontEditorPanel from "@/components/studio/StorefrontEditorPanel";
@@ -43,6 +44,17 @@ const StorefrontBuilder = () => {
   const [slugTouched, setSlugTouched] = useState(false);
   const [businessType, setBusinessType] = useState("retail");
   const [isVerified, setIsVerified] = useState(false);
+  
+  // Branding
+  const [brandColors, setBrandColors] = useState<{ primary: string; secondary: string; accent: string }>(
+    BUSINESS_TYPE_PRESETS.retail
+  );
+  const [backgroundBanner, setBackgroundBanner] = useState<{ type: 'image' | 'pattern' | 'gradient'; url?: string; pattern?: string; gradient?: [string, string] }>(
+    { type: 'gradient', gradient: ['#B37C1C', '#1a1a2e'] }
+  );
+  const [featureImageUrl, setFeatureImageUrl] = useState("");
+  const [aboutUsText, setAboutUsText] = useState("");
+  const [showDealsSection, setShowDealsSection] = useState(true);
   
   // Offers
   const [offers, setOffers] = useState<OfferRow[]>([]);
@@ -85,6 +97,13 @@ const StorefrontBuilder = () => {
       whatsapp_number: string; store_slug: string;
       business_type: string; is_verified: boolean;
     }>;
+    const config = ((currentStore as any).storefront_config || {}) as {
+      brand_colors?: { primary: string; secondary: string; accent: string };
+      background_banner?: { type: 'image' | 'pattern' | 'gradient'; url?: string; pattern?: string; gradient?: [string, string] };
+      feature_image_url?: string;
+      about_us_text?: string;
+      show_deals_section?: boolean;
+    };
     setBrandName(draft.brand_name ?? currentStore.brand_name ?? "");
     setDescription(draft.description ?? currentStore.description ?? "");
     setLogoUrl(draft.logo_url ?? currentStore.logo_url ?? "");
@@ -96,11 +115,19 @@ const StorefrontBuilder = () => {
     setStoreSlug(draft.store_slug ?? currentStore.store_slug ?? slugify(currentStore.brand_name || `store-${currentStore.id}`));
     setBusinessType(draft.business_type ?? currentStore.business_type ?? "retail");
     setIsVerified(draft.is_verified ?? false);
+    
+    // Branding fields from storefront_config
+    setBrandColors(config.brand_colors ?? BUSINESS_TYPE_PRESETS[businessType] ?? BUSINESS_TYPE_PRESETS.retail);
+    setBackgroundBanner(config.background_banner ?? { type: 'gradient', gradient: ['#B37C1C', '#1a1a2e'] });
+    setFeatureImageUrl(config.feature_image_url ?? "");
+    setAboutUsText(config.about_us_text ?? "");
+    setShowDealsSection(config.show_deals_section ?? true);
+    
     fetchOffers(currentStore.id);
     hydratedRef.current = false;
     const t = setTimeout(() => { hydratedRef.current = true; }, 50);
     return () => clearTimeout(t);
-  }, [currentStore, fetchOffers]);
+  }, [currentStore, fetchOffers, businessType]);
 
   // Autosave
   useEffect(() => {
@@ -316,6 +343,17 @@ const StorefrontBuilder = () => {
             onBusinessTypeChange={setBusinessType}
             isVerified={isVerified}
             onVerifiedChange={setIsVerified}
+            // Branding
+            brandColors={brandColors}
+            onBrandColorsChange={setBrandColors}
+            backgroundBanner={backgroundBanner}
+            onBackgroundBannerChange={setBackgroundBanner}
+            featureImageUrl={featureImageUrl}
+            onFeatureImageChange={setFeatureImageUrl}
+            aboutUsText={aboutUsText}
+            onAboutUsTextChange={setAboutUsText}
+            showDealsSection={showDealsSection}
+            onShowDealsSectionChange={setShowDealsSection}
           />
         </div>
 
@@ -328,13 +366,18 @@ const StorefrontBuilder = () => {
             storeName={brandName}
             heroTitle={heroTitle}
             heroSubtitle={heroSubtitle}
-            heroImageUrl={heroImageUrl}
+            heroImageUrl={featureImageUrl || heroImageUrl}
             logoUrl={logoUrl}
             description={description}
             whatsappNumber={whatsappNumber}
             businessType={businessType}
             offers={offers}
             isVerified={isVerified}
+            // Branding
+            brandColors={brandColors}
+            backgroundBanner={backgroundBanner}
+            aboutUsText={aboutUsText}
+            showDealsSection={showDealsSection}
           />
         </div>
       </div>

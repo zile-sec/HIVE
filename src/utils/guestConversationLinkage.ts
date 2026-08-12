@@ -42,7 +42,7 @@ export async function linkGuestConversationsToUser(userId: string): Promise<void
     // Twin-table relational lookup: resolve conversation shells via guest token anchors
     const { data: conversations, error: convError } = await supabase
       .from("conversations")
-      .select("id, guest_tracking_token, participant_1, participant_2, context_order_id")
+      .select("id, guest_tracking_token, participant_1, participant_2, order_id")
       .in("guest_tracking_token", trackingTokens);
 
     if (convError) {

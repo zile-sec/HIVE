@@ -13,11 +13,13 @@ import CheckoutDrawer from "@/components/CheckoutDrawer";
 import CartDrawer from "@/components/CartDrawer";
 import ProductCard from "@/components/storefront/ProductCard";
 import HeroSectionLanding from "@/components/storefront/HeroSectionLanding";
+import DealsSection from "@/components/storefront/DealsSection";
 import StorefrontBot from "@/components/storefront/StorefrontBot";
 import { useStoreCart } from "@/hooks/useStoreCart";
 import { useAuth } from "@/hooks/useAuth";
 import { loadCampaigns } from "@/lib/promoEngine";
 import { toast } from "sonner";
+import { BrandColors, BackgroundBanner, generateCSSVariables, getBackgroundBannerStyle, getAboutUsText, getShowDealsSection, StorefrontConfig } from "@/lib/storefrontConfig";
 
 interface StoreInfo {
   id: number;
@@ -29,6 +31,7 @@ interface StoreInfo {
   whatsapp_number: string | null;
   store_slug?: string | null;
   owner_user_id?: string | null;
+  storefront_config?: StorefrontConfig;
 }
 
 interface OfferItem {
@@ -68,8 +71,8 @@ const StorePage_v2 = () => {
       setLoading(true);
       const isNumeric = /^\d+$/.test(storeKey);
       const { data: storeData } = isNumeric
-        ? await supabase.from("sme_stores").select("id, brand_name, business_type, description, banner_url, logo_url, whatsapp_number, store_slug, owner_user_id").eq("id", Number(storeKey)).maybeSingle()
-        : await (supabase.from("sme_stores").select("id, brand_name, business_type, description, banner_url, logo_url, whatsapp_number, store_slug, owner_user_id") as any).eq("store_slug", storeKey).maybeSingle();
+        ? await supabase.from("sme_stores").select("id, brand_name, business_type, description, banner_url, logo_url, whatsapp_number, store_slug, owner_user_id, storefront_config").eq("id", Number(storeKey)).maybeSingle()
+        : await (supabase.from("sme_stores").select("id, brand_name, business_type, description, banner_url, logo_url, whatsapp_number, store_slug, owner_user_id, storefront_config") as any).eq("store_slug", storeKey).maybeSingle();
 
       if (storeData) {
         const s = storeData as unknown as StoreInfo;
@@ -133,6 +136,28 @@ const StorePage_v2 = () => {
     products: items.filter((i) => i.item_type !== "service").length,
     services: items.filter((i) => i.item_type === "service").length,
   };
+
+  // Generate brand CSS variables from storefront_config
+  const brandColors = useMemo(() => {
+    const config = store?.storefront_config;
+    if (config?.brand_colors?.primary && config?.brand_colors?.secondary && config?.brand_colors?.accent) {
+      return config.brand_colors;
+    }
+    // Default based on business type
+    const presets: Record<string, BrandColors> = {
+      retail: { primary: '#B37C1C', secondary: '#D4A574', accent: '#FFFBF2' },
+      food: { primary: '#E85D2D', secondary: '#F39C12', accent: '#FFF8E1' },
+      beauty: { primary: '#C2185B', secondary: '#EC407A', accent: '#FCE4EC' },
+      services: { primary: '#1565C0', secondary: '#42A5F5', accent: '#E3F2FD' },
+      digital: { primary: '#6A1B9A', secondary: '#AB47BC', accent: '#F3E5F5' },
+    };
+    return presets[store?.business_type || 'retail'] || presets.retail;
+  }, [store?.storefront_config, store?.business_type]);
+
+  const cssVars = useMemo(() => generateCSSVariables(brandColors), [brandColors]);
+  const backgroundBannerStyle = useMemo(() => getBackgroundBannerStyle(store?.storefront_config?.background_banner || null), [store?.storefront_config?.background_banner]);
+  const aboutUsText = useMemo(() => getAboutUsText(store?.storefront_config, store?.description || ''), [store?.storefront_config, store?.description]);
+  const showDealsSection = useMemo(() => getShowDealsSection(store?.storefront_config), [store?.storefront_config]);
 
   const handleBuyNow = (item: OfferItem) => {
     setSelectedItem({
@@ -247,11 +272,19 @@ const StorePage_v2 = () => {
   }
 
   return (
-    <div className="min-h-screen relative">
+    <div className="min-h-screen relative" style={cssVars as React.CSSProperties}>
       <HoneycombBackground />
       <Header />
 
       <main className="relative z-10">
+        {/* BACKGROUND BANNER AT TOP */}
+        {backgroundBannerStyle && Object.keys(backgroundBannerStyle).length > 0 && (
+          <div
+            className="w-full h-20 md:h-32"
+            style={backgroundBannerStyle as React.CSSProperties}
+          />
+        )}
+
         {/* Back Button */}
         <div className="max-w-7xl mx-auto px-4 py-4">
           <button onClick={() => navigate(-1)} className="flex items-center gap-2 text-sm text-muted-foreground hover:text-foreground transition-colors">
@@ -324,9 +357,9 @@ const StorePage_v2 = () => {
               </div>
             </div>
 
-            {/* Description */}
-            {store.description && (
-              <p className="text-muted-foreground text-sm md:text-base max-w-2xl leading-relaxed mb-6">{store.description}</p>
+            {/* Description / About Us */}
+            {aboutUsText && (
+              <p className="text-muted-foreground text-sm md:text-base max-w-2xl leading-relaxed mb-6">{aboutUsText}</p>
             )}
           </div>
         </motion.section>
@@ -342,7 +375,11 @@ const StorePage_v2 = () => {
           whatsappNumber={store.whatsapp_number}
           onShopClick={() => document.querySelector('[data-filter-products]')?.scrollIntoView({ behavior: 'smooth' })}
           onMessageClick={handleMessageStore}
+          aboutUsText={aboutUsText}
         />
+
+        {/* DEALS SECTION */}
+        {showDealsSection && <DealsSection offers={items} storeId={store.id} />}
 
         {/* FILTER & SEARCH SECTION */}
         <motion.section

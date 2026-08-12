@@ -19,7 +19,7 @@ const statusProgression: Record<GigStatus, GigStatus | null> = {
 
 export async function updateGigStatus(
   gigId: number,
-  courierId: number,
+  courierId: string,
   newStatus: GigStatus
 ): Promise<{ success: boolean; error?: string }> {
   try {
@@ -30,7 +30,7 @@ export async function updateGigStatus(
         delivery_status: newStatus === 'delivered' ? 'delivered' : 'assigned'
       })
       .eq("id", gigId)
-      .eq("assigned_courier_id", courierId);
+      .eq("assigned_runner_id", courierId);
 
     if (error) {
       return { success: false, error: error.message };
@@ -47,7 +47,7 @@ export async function updateGigStatus(
 
 export async function progressGigStatus(
   gigId: number,
-  courierId: number,
+  courierId: string,
   currentStatus: GigStatus
 ): Promise<{ success: boolean; newStatus?: GigStatus; error?: string }> {
   const nextStatus = statusProgression[currentStatus];
@@ -107,11 +107,11 @@ export function getStatusColor(status: GigStatus): string {
 // Check if gig is still available (not claimed by another courier)
 export async function checkGigAvailability(
   gigId: number
-): Promise<{ available: boolean; assignedTo?: number }> {
+): Promise<{ available: boolean; assignedTo?: string }> {
   try {
     const { data, error } = await supabase
       .from("orders")
-      .select("assigned_courier_id, status")
+      .select("assigned_runner_id, status")
       .eq("id", gigId)
       .single();
 
@@ -120,8 +120,8 @@ export async function checkGigAvailability(
     }
 
     // If it has an assigned courier and status is not pending, it's not available
-    if (data.assigned_courier_id && data.status !== "pending") {
-      return { available: false, assignedTo: data.assigned_courier_id };
+    if (data.assigned_runner_id && data.status !== "pending") {
+      return { available: false, assignedTo: data.assigned_runner_id };
     }
 
     return { available: true };
