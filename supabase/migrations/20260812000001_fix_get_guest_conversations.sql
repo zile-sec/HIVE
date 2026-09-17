@@ -5,6 +5,8 @@
 -- participant_2. The RPC would fail at runtime; recreate it against the
 -- current schema.
 
+DROP FUNCTION IF EXISTS public.get_guest_conversations(TEXT);
+
 CREATE OR REPLACE FUNCTION public.get_guest_conversations(p_guest_token TEXT)
 RETURNS TABLE (
   id UUID,

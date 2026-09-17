@@ -2,12 +2,13 @@ import { useState, useEffect } from "react";
 import { useNavigate } from "react-router-dom";
 import { motion } from "framer-motion";
 import {
-  ShoppingBag, TrendingUp, Zap, Sparkles, Heart, Flame, Search, SlidersHorizontal, ChevronRight
+  ShoppingBag, TrendingUp, Heart, Flame, Search, SlidersHorizontal, ChevronRight
 } from "lucide-react";
 import FeaturedItemCard, { type FeaturedItem } from "@/components/FeaturedItemCard";
 import PremiumCategoryCard from "@/components/PremiumCategoryCard";
-import CheckoutDrawer from "@/components/CheckoutDrawer";
+import CartDrawer from "@/components/CartDrawer";
 import GlobalFooter from "@/components/GlobalFooter";
+import { useUnifiedCart } from "@/hooks/useUnifiedCart";
 import { useAuth } from "@/hooks/useAuth";
 import { supabase } from "@/integrations/supabase/client";
 import { toast } from "sonner";
@@ -29,42 +30,29 @@ const mapItem = (item: any): FeaturedItem => ({
   sme_id: item.sme_id,
 });
 
-const HorizontalScrollRow = ({ title, icon, subtitle, badge, badgeColor, items, variant = "default" }: { title: string; icon: React.ReactNode; subtitle: string; badge?: string; badgeColor?: string; items: FeaturedItem[]; variant?: "default" | "hot" | "trending" }) => {
-  if (items.length === 0) return null;
-
-  return (
-    <div className="mb-8">
-      <div className="flex items-center gap-3 mb-1">
-        <div className="w-10 h-10 rounded-full bg-secondary flex items-center justify-center">{icon}</div>
-        <div className="flex-1">
-          <div className="flex items-center gap-2">
-            <h3 className="text-lg font-display font-bold text-foreground">{title}</h3>
-            {badge && (
-              <span className={`text-[10px] font-bold px-2 py-0.5 rounded-full text-white ${badgeColor || "bg-primary"}`}>
-                {badge}
-              </span>
-            )}
-          </div>
-          <p className="text-xs text-muted-foreground">{subtitle}</p>
-        </div>
-      </div>
-      <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 gap-3 sm:gap-4 pt-3">
-        {items.map((item, i) => (
-          <FeaturedItemCard key={item.id} item={item} index={i} variant={variant} onBuyNow={() => {}} />
-        ))}
-      </div>
-    </div>
-  );
-};
-
 const Marketplace = () => {
   const navigate = useNavigate();
   const { profile } = useAuth();
+  const { addItem } = useUnifiedCart();
   const [allItems, setAllItems] = useState<FeaturedItem[]>([]);
   const [loading, setLoading] = useState(true);
   const [searchQuery, setSearchQuery] = useState("");
-  const [selectedItem, setSelectedItem] = useState<FeaturedItem | null>(null);
   const [drawerOpen, setDrawerOpen] = useState(false);
+
+  const handleAddToCart = (item: FeaturedItem) => {
+    addItem({
+      offer_id: item.id,
+      item_name: item.item_name,
+      unit_price: item.price,
+      image_url: item.image_url,
+      quantity: 1,
+      item_type: item.item_type,
+      store_id: item.sme_id ?? 0,
+      store_name: item.store_name,
+      sme_id: item.sme_id,
+    });
+    setDrawerOpen(true);
+  };
 
   useEffect(() => {
     const fetchItems = async () => {
@@ -151,7 +139,7 @@ const Marketplace = () => {
                 [...Array(5)].map((_, i) => <div key={i} className="bg-card border border-border rounded-xl h-40 animate-pulse" />)
               ) : (
                 recommended.map((item, i) => (
-                  <FeaturedItemCard key={item.id} item={item} index={i} variant="default" onBuyNow={(item) => { setSelectedItem(item); setDrawerOpen(true); }} />
+                  <FeaturedItemCard key={item.id} item={item} index={i} variant="default" onAddToCart={handleAddToCart} />
                 ))
               )}
             </div>
@@ -174,7 +162,7 @@ const Marketplace = () => {
                 [...Array(5)].map((_, i) => <div key={i} className="bg-card border border-border rounded-xl h-40 animate-pulse" />)
               ) : (
                 trending.map((item, i) => (
-                  <FeaturedItemCard key={item.id} item={item} index={i} variant="default" onBuyNow={(item) => { setSelectedItem(item); setDrawerOpen(true); }} />
+                  <FeaturedItemCard key={item.id} item={item} index={i} variant="default" onAddToCart={handleAddToCart} />
                 ))
               )}
             </div>
@@ -197,7 +185,7 @@ const Marketplace = () => {
                 [...Array(5)].map((_, i) => <div key={i} className="bg-card border border-border rounded-xl h-40 animate-pulse" />)
               ) : (
                 hotDeals.map((item, i) => (
-                  <FeaturedItemCard key={item.id} item={item} index={i} variant="hot" onBuyNow={(item) => { setSelectedItem(item); setDrawerOpen(true); }} />
+                  <FeaturedItemCard key={item.id} item={item} index={i} variant="hot" onAddToCart={handleAddToCart} />
                 ))
               )}
             </div>
@@ -275,7 +263,7 @@ const Marketplace = () => {
                     key={item.id}
                     item={item}
                     index={i}
-                    onBuyNow={(it) => { setSelectedItem(it); setDrawerOpen(true); }}
+                    onAddToCart={handleAddToCart}
                   />
                 ))}
               </div>
@@ -284,7 +272,7 @@ const Marketplace = () => {
         </>
       )}
 
-      <CheckoutDrawer open={drawerOpen} onOpenChange={setDrawerOpen} item={selectedItem} />
+      <CartDrawer open={drawerOpen} onOpenChange={setDrawerOpen} />
 
       <GlobalFooter />
     </div>

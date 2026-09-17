@@ -9,13 +9,12 @@ import {
 import { supabase } from "@/integrations/supabase/client";
 import HoneycombBackground from "@/components/HoneycombBackground";
 import Header from "@/components/Header";
-import CheckoutDrawer from "@/components/CheckoutDrawer";
 import CartDrawer from "@/components/CartDrawer";
 import ProductCard from "@/components/storefront/ProductCard";
 import HeroSectionLanding from "@/components/storefront/HeroSectionLanding";
 import DealsSection from "@/components/storefront/DealsSection";
 import StorefrontBot from "@/components/storefront/StorefrontBot";
-import { useStoreCart } from "@/hooks/useStoreCart";
+import { useUnifiedCart } from "@/hooks/useUnifiedCart";
 import { useAuth } from "@/hooks/useAuth";
 import { loadCampaigns } from "@/lib/promoEngine";
 import { toast } from "sonner";
@@ -55,15 +54,13 @@ const StorePage_v2 = () => {
   const [store, setStore] = useState<StoreInfo | null>(null);
   const [items, setItems] = useState<OfferItem[]>([]);
   const [loading, setLoading] = useState(true);
-  const [selectedItem, setSelectedItem] = useState<any>(null);
-  const [drawerOpen, setDrawerOpen] = useState(false);
   const [cartOpen, setCartOpen] = useState(false);
   const [searchQuery, setSearchQuery] = useState("");
   const [filter, setFilter] = useState<"all" | "products" | "services">("all");
   const [sortBy, setSortBy] = useState<"newest" | "popular" | "price-low" | "price-high">("newest");
   const [showFilters, setShowFilters] = useState(false);
   const [sellerOrdersLeft, setSellerOrdersLeft] = useState<number>(1);
-  const { addItem, itemCount } = useStoreCart(store?.id ?? null);
+  const { addItem, itemCount } = useUnifiedCart();
 
   useEffect(() => {
     if (!storeKey) return;
@@ -71,8 +68,8 @@ const StorePage_v2 = () => {
       setLoading(true);
       const isNumeric = /^\d+$/.test(storeKey);
       const { data: storeData } = isNumeric
-        ? await supabase.from("sme_stores").select("id, brand_name, business_type, description, banner_url, logo_url, whatsapp_number, store_slug, owner_user_id, storefront_config").eq("id", Number(storeKey)).maybeSingle()
-        : await (supabase.from("sme_stores").select("id, brand_name, business_type, description, banner_url, logo_url, whatsapp_number, store_slug, owner_user_id, storefront_config") as any).eq("store_slug", storeKey).maybeSingle();
+        ? await supabase.from("sme_stores").select("id, brand_name, business_type, description, banner_url, logo_url, whatsapp_number, store_slug, owner_user_id, storefront_config").eq("id", Number(storeKey)).eq("is_published", true).maybeSingle()
+        : await (supabase.from("sme_stores").select("id, brand_name, business_type, description, banner_url, logo_url, whatsapp_number, store_slug, owner_user_id, storefront_config") as any).eq("store_slug", storeKey).eq("is_published", true).maybeSingle();
 
       if (storeData) {
         const s = storeData as unknown as StoreInfo;
@@ -159,23 +156,6 @@ const StorePage_v2 = () => {
   const aboutUsText = useMemo(() => getAboutUsText(store?.storefront_config, store?.description || ''), [store?.storefront_config, store?.description]);
   const showDealsSection = useMemo(() => getShowDealsSection(store?.storefront_config), [store?.storefront_config]);
 
-  const handleBuyNow = (item: OfferItem) => {
-    setSelectedItem({
-      id: item.id,
-      item_name: item.product_name || "Item",
-      price: item.price || 0,
-      image_url: item.image_url,
-      store_name: store?.brand_name || "Store",
-      sme_id: store?.id,
-      store_id: store?.id,
-      store_whatsapp: store?.whatsapp_number || null,
-      item_type: item.item_type,
-      duration: item.duration,
-      location_type: item.location_type,
-    });
-    setDrawerOpen(true);
-  };
-
   const handleAddToCart = (item: OfferItem) => {
     addItem({
       offer_id: item.id,
@@ -184,7 +164,7 @@ const StorePage_v2 = () => {
       image_url: item.image_url,
       item_type: item.item_type ?? "physical",
     });
-    toast.success("✅ Done! Your update is live.");
+    toast.success("Added to cart");
   };
 
   const handleMessageStore = async () => {
@@ -483,7 +463,6 @@ const StorePage_v2 = () => {
                   variants={(item as any).variants}
                   media_gallery={(item as any).media_gallery}
                   isService={item.item_type === "service"}
-                  onBuyNow={handleBuyNow}
                   onAddToCart={handleAddToCart}
                   disabled={!sellerHasCapacity || (item.item_type !== "service" && item.item_type !== "digital" && (item.stock_count ?? 0) <= 0)}
                   disabledReason={!sellerHasCapacity ? "Vendor Unavailable" : "Out of Stock"}
@@ -496,7 +475,7 @@ const StorePage_v2 = () => {
 
       {/* Floating Cart Button */}
       <AnimatePresence>
-        {itemCount > 0 && !cartOpen && !drawerOpen && (
+        {itemCount > 0 && !cartOpen && (
           <motion.button
             initial={{ scale: 0, y: 20 }}
             animate={{ scale: 1, y: 0 }}
@@ -514,14 +493,9 @@ const StorePage_v2 = () => {
       </AnimatePresence>
 
       {/* Modals */}
-      <CheckoutDrawer open={drawerOpen} onOpenChange={setDrawerOpen} item={selectedItem} />
       <CartDrawer
         open={cartOpen}
         onOpenChange={setCartOpen}
-        storeId={store?.id ?? null}
-        smeId={store?.id ?? null}
-        storeName={store?.brand_name || "Store"}
-        storeWhatsapp={store?.whatsapp_number ?? null}
       />
 
       {/* Bot Assistant */}

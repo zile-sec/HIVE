@@ -1,10 +1,6 @@
 import { useState, useEffect, useRef } from "react";
 import { motion, AnimatePresence } from "framer-motion";
-import { X, Upload, Loader2, Package, Briefcase, Cloud, Plus, Trash2, FileVideo, Image as ImageIcon, Tag, Percent } from "lucide-react";
-import { supabase } from "@/integrations/supabase/client";
-import { useAuth } from "@/hooks/useAuth";
-import { ensureStore } from "@/lib/ensureStore";
-import { generateVariants } from "@/lib/variantGenerator";
+import { X, Upload, Loader2, Package, Briefcase, Cloud, Plus, Trash2, FileVideo, Image as ImageIcon, Tag, Percent, type LucideIcon } from "lucide-react";
 import { toast } from "sonner";
 
 export type ItemType = "physical" | "digital" | "service";
@@ -31,7 +27,7 @@ export interface MediaItem {
 }
 
 export interface OfferDraft {
-  id?: number;
+  id?: number | string;
   name: string;
   price: string;
   description: string;
@@ -51,9 +47,10 @@ export interface OfferDraft {
 interface Props {
   open: boolean;
   onOpenChange: (v: boolean) => void;
-  smeId: number | null;
   initial?: OfferDraft | null;
   onSaved: () => void;
+  onDraftChange: (draft: OfferDraft) => void;
+  onUploadFile: (file: File, folder: string) => Promise<string | null>;
 }
 
 const emptyDraft: OfferDraft = {
@@ -73,14 +70,13 @@ const emptyDraft: OfferDraft = {
   enableVariants: false,
 };
 
-const typeMeta: Record<ItemType, { label: string; icon: any; help: string }> = {
+const typeMeta: Record<ItemType, { label: string; icon: LucideIcon; help: string }> = {
   physical: { label: "Physical Product", icon: Package, help: "Tangible goods you ship or hand over." },
   digital: { label: "Digital Product", icon: Cloud, help: "Files, downloads, codes — delivered online." },
   service: { label: "Service", icon: Briefcase, help: "Bookings: appointments, jobs, gigs." },
 };
 
-const OfferFormModalEnhanced = ({ open, onOpenChange, smeId, initial, onSaved }: Props) => {
-  const { user } = useAuth();
+const OfferFormModalEnhanced = ({ open, onOpenChange, initial, onSaved, onDraftChange, onUploadFile }: Props) => {
   const [draft, setDraft] = useState<OfferDraft>(emptyDraft);
   const [submitting, setSubmitting] = useState(false);
   const [uploading, setUploading] = useState(false);
@@ -96,19 +92,12 @@ const OfferFormModalEnhanced = ({ open, onOpenChange, smeId, initial, onSaved }:
     setDraft((d) => ({ ...d, [k]: v }));
 
   const uploadMedia = async (file: File, type: "image" | "video") => {
-    if (!user) { toast.error("Sign in to upload media."); return; }
     setUploading(true);
-    const ext = file.name.split(".").pop();
-    const path = `${user.id}/offer_${Date.now()}_${type}.${ext}`;
-    const { error } = await supabase.storage.from("hive_media").upload(path, file, { upsert: true });
-    if (error) {
-      toast.error("Upload failed: " + error.message);
+    const url = await onUploadFile(file, "hero");
+    if (!url) {
       setUploading(false);
       return;
     }
-
-    const { data } = supabase.storage.from("hive_media").getPublicUrl(path);
-    const url = data.publicUrl;
 
     if (type === "image") {
       // Set as primary image
@@ -139,8 +128,8 @@ const OfferFormModalEnhanced = ({ open, onOpenChange, smeId, initial, onSaved }:
     set("variants", [...(draft.variants || []), newVariant]);
   };
 
-  const updateVariant = (id: string, key: keyof Variant, value: any) => {
-    const updated = (draft.variants || []).map((v) => (v.id === id ? { ...v, [key]: value } : v));
+  const updateVariant = <K extends keyof Variant>(id: string, key: K, value: Variant[K]) => {
+    const updated = (draft.variants || []).map((variant) => (variant.id === id ? { ...variant, [key]: value } : variant));
     set("variants", updated);
   };
 
@@ -154,67 +143,23 @@ const OfferFormModalEnhanced = ({ open, onOpenChange, smeId, initial, onSaved }:
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    let sid = smeId;
-    if (!sid) {
-      const store = await ensureStore(user);
-      sid = store?.id || null;
-    }
-    if (!sid) { toast.error("Sign in to create offers."); return; }
     if (!draft.name.trim()) { toast.error("Name is required."); return; }
+    const basePrice = parseFloat(draft.price);
+    if (!Number.isFinite(basePrice) || basePrice < 0) { toast.error("Enter a valid price."); return; }
+    if (draft.variants?.some((variant) => !variant.name.trim())) { toast.error("Name every variant before saving."); return; }
     setSubmitting(true);
-
-    const isService = draft.item_type === "service";
-    const basePrice = parseFloat(draft.price) || 0;
-
-    // NO auto-generation. Use only manual variants if enabled.
-    let generatedVariants: any[] = [];
-    // Auto-generation is disabled - SME must manually add variants
-
-    const payload: any = {
-      product_name: draft.name.trim(),
-      price: basePrice,
-      description: draft.description || null,
-      image_url: draft.image_url || null,
-      item_type: draft.item_type,
-      sme_id: sid,
-      category: draft.category || null,
+    const normalizedDraft: OfferDraft = {
+      ...draft,
+      name: draft.name.trim(),
+      price: String(basePrice),
       discount_type: draft.discount_type || "none",
-      discount_value: draft.discount_value ? parseFloat(draft.discount_value) : null,
-      media_gallery: draft.media_gallery && draft.media_gallery.length > 0 ? draft.media_gallery : [],
-      variants: generatedVariants.length > 0 ? generatedVariants : (draft.variants && draft.variants.length > 0 ? draft.variants : []),
+      variants: draft.variants || [],
+      media_gallery: draft.media_gallery || [],
     };
-
-    if (isService) {
-      payload.duration = draft.duration || null;
-      payload.location_type = draft.location_type || null;
-      payload.fulfillment_type = draft.location_type === "at_customer" ? "mobile" : "in-store";
-      payload.stock_count = 999;
-      payload.stock_quantity = 999;
-    } else {
-      // For products: use total of variant quantities
-      const variantsToUse = generatedVariants.length > 0 ? generatedVariants : draft.variants;
-      if (variantsToUse && variantsToUse.length > 0) {
-        const totalStock = variantsToUse.reduce((sum: number, v: any) => sum + (v.quantity || 0), 0);
-        payload.stock_count = totalStock;
-        payload.stock_quantity = totalStock;
-      } else {
-        payload.stock_count = draft.stock ? parseInt(draft.stock) : 0;
-        payload.stock_quantity = draft.stock ? parseInt(draft.stock) : 0;
-      }
-    }
-
-    const op = draft.id
-      ? supabase.from("hive_catalogue").update(payload).eq("id", draft.id)
-      : supabase.from("hive_catalogue").insert(payload);
-
-    const { error } = await op;
-    if (error) {
-      toast.error(error.message);
-    } else {
-      toast.success(draft.id ? "Offer updated!" : "Offer created!");
-      onSaved();
-      onOpenChange(false);
-    }
+    onDraftChange(normalizedDraft);
+    toast.success(draft.id ? "Offer updated in draft" : "Offer added to draft");
+    onSaved();
+    onOpenChange(false);
     setSubmitting(false);
   };
 
@@ -303,7 +248,7 @@ const OfferFormModalEnhanced = ({ open, onOpenChange, smeId, initial, onSaved }:
                   </div>
 
                   {isService && (
-                    <select value={draft.location_type || ""} onChange={(e) => set("location_type", e.target.value as any)}
+                    <select value={draft.location_type || ""} onChange={(e) => set("location_type", e.target.value as OfferDraft["location_type"])}
                       className={inputClass}>
                       <option value="">Where is the service delivered?</option>
                       <option value="at_customer">At the customer</option>

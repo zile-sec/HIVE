@@ -6,7 +6,7 @@
 -- 2. Corresponding sme_stores rows via ensureStore()
 -- 3. Proper is_published flag for storefront visibility
 --
--- Run AFTER applying 20260807_fix_profiles_rls_policies.sql
+-- Run AFTER applying 20260807000001_fix_profiles_rls_policies.sql
 -- =====================================================================
 
 -- Step 1: Check current state - list all vendors in auth but missing profiles
@@ -140,7 +140,7 @@ BEGIN
     )
   LOOP
     BEGIN
-      SELECT public.ensure_store_for_user(v_record.user_id) INTO v_store;
+      SELECT * INTO v_store FROM public.ensure_store_for_user(v_record.user_id);
       RAISE NOTICE 'Created store for vendor % (user_id: %)', v_store.brand_name, v_store.owner_user_id;
     EXCEPTION WHEN OTHERS THEN
       RAISE NOTICE 'Failed to create store for user_id %: %', v_record.user_id, SQLERRM;

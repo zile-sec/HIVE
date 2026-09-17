@@ -158,6 +158,11 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
 
         setProfile(prof);
 
+        // Debug logging - temporary
+        console.debug("[useAuth] Profile fetched:", prof);
+        console.debug("[useAuth] Role:", prof?.role);
+        console.debug("[useAuth] User ID:", sess.user.id);
+
         // Fire and forget — do not block session resolution on this.
         // Only run if there is actually guest data to link, to avoid unnecessary queries for every normal authenticated load.
         const hasGuestData =
@@ -184,6 +189,8 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
           try {
             const store = await ensureStore(sess.user);
             setCurrentStore(store);
+            // Debug logging - temporary
+            console.debug("[useAuth] Store fetched:", store);
           } catch (storeError) {
             console.warn("[resolveSession] Error fetching store:", storeError);
             setCurrentStore(null);

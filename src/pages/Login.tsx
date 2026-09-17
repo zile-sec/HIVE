@@ -8,6 +8,7 @@ import { toast } from "sonner";
 import { motion } from "framer-motion";
 import { linkGuestOrdersToAccount } from "@/utils/guestOrderLinkage";
 import { linkGuestConversationsToUser } from "@/utils/guestConversationLinkage";
+import { requestPasswordReset } from "@/lib/passwordReset";
 
 const Login = () => {
   const navigate = useNavigate();
@@ -16,6 +17,8 @@ const Login = () => {
   const [password, setPassword] = useState("");
   const [showPassword, setShowPassword] = useState(false);
   const [loading, setLoading] = useState(false);
+  const [recoveryMode, setRecoveryMode] = useState(false);
+  const [recoverySent, setRecoverySent] = useState(false);
 
   const handleLogin = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -103,6 +106,22 @@ const Login = () => {
     }
   };
 
+  const handlePasswordResetRequest = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setLoading(true);
+
+    try {
+      await requestPasswordReset(email.trim(), window.location.origin);
+      setRecoverySent(true);
+      toast.success("If an account exists for that email, a reset link is on its way.");
+    } catch (err) {
+      console.error("Password reset request failed:", err);
+      toast.error("We couldn't send the reset link. Please try again.");
+    } finally {
+      setLoading(false);
+    }
+  };
+
   const handleSocialAuth = async (provider: "google" | "apple" | "facebook") => {
     setLoading(true);
     try {
@@ -141,8 +160,8 @@ const Login = () => {
         <div className="glass-ivory p-8">
           <div className="flex flex-col items-center mb-8">
             <img src={hiveLogo} alt="The Hive" className="w-16 h-16 rounded-full object-cover border-2 border-primary/30 mb-3 shadow-lg" />
-            <h1 className="text-2xl font-display font-bold text-foreground">Welcome Back</h1>
-            <p className="text-sm text-muted-foreground mt-1">Sign in to The Hive</p>
+            <h1 className="text-2xl font-display font-bold text-foreground">{recoveryMode ? "Reset your password" : "Welcome Back"}</h1>
+            <p className="text-sm text-muted-foreground mt-1">{recoveryMode ? "We’ll email you a secure reset link" : "Sign in to The Hive"}</p>
           </div>
 
           {/* Social Auth Buttons */}
@@ -169,37 +188,98 @@ const Login = () => {
             <div className="relative flex justify-center text-xs"><span className="bg-card/80 px-3 text-muted-foreground">or continue with email</span></div>
           </div>
 
-          <form onSubmit={handleLogin} className="space-y-4">
-            <div>
-              <label className="text-xs font-semibold text-foreground mb-1.5 block">Email</label>
-              <div className="relative">
-                <Mail size={16} className="absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground" />
-                <input type="email" required value={email} onChange={(e) => setEmail(e.target.value)}
-                  placeholder="you@example.com"
-                  className="w-full pl-10 pr-4 py-3 rounded-xl bg-secondary/50 border border-border text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-primary/40 text-sm" />
+          {recoveryMode ? (
+            <form onSubmit={handlePasswordResetRequest} className="space-y-4">
+              <div>
+                <label htmlFor="recovery-email" className="text-xs font-semibold text-foreground mb-1.5 block">Email</label>
+                <div className="relative">
+                  <Mail aria-hidden="true" size={16} className="absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground" />
+                  <input
+                    id="recovery-email"
+                    type="email"
+                    required
+                    value={email}
+                    onChange={(e) => setEmail(e.target.value)}
+                    placeholder="you@example.com"
+                    autoComplete="email"
+                    className="w-full pl-10 pr-4 py-3 rounded-xl bg-secondary/50 border border-border text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-primary/40 text-sm"
+                  />
+                </div>
               </div>
-            </div>
-            <div>
-              <label className="text-xs font-semibold text-foreground mb-1.5 block">Password</label>
-              <div className="relative">
-                <Lock size={16} className="absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground" />
-                <input type={showPassword ? "text" : "password"} required value={password} onChange={(e) => setPassword(e.target.value)}
-                  placeholder="••••••••"
-                  className="w-full pl-10 pr-10 py-3 rounded-xl bg-secondary/50 border border-border text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-primary/40 text-sm" />
+              {recoverySent && (
+                <p role="status" className="rounded-xl bg-primary/10 px-4 py-3 text-sm text-foreground">
+                  Check your inbox for a password reset link. It may take a few minutes to arrive.
+                </p>
+              )}
+              <button type="submit" disabled={loading} className="btn-gold w-full flex items-center justify-center gap-2 py-3 text-sm">
+                <Mail aria-hidden="true" size={16} />
+                {loading ? "Sending reset link..." : "Send reset link"}
+              </button>
+              <button
+                type="button"
+                onClick={() => { setRecoveryMode(false); setRecoverySent(false); }}
+                className="w-full py-2 text-sm font-semibold text-primary hover:underline"
+              >
+                Back to sign in
+              </button>
+            </form>
+          ) : (
+            <form onSubmit={handleLogin} className="space-y-4">
+              <div>
+                <label htmlFor="login-email" className="text-xs font-semibold text-foreground mb-1.5 block">Email</label>
+                <div className="relative">
+                  <Mail aria-hidden="true" size={16} className="absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground" />
+                  <input
+                    id="login-email"
+                    type="email"
+                    required
+                    value={email}
+                    onChange={(e) => setEmail(e.target.value)}
+                    placeholder="you@example.com"
+                    autoComplete="email"
+                    className="w-full pl-10 pr-4 py-3 rounded-xl bg-secondary/50 border border-border text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-primary/40 text-sm"
+                  />
+                </div>
+              </div>
+              <div>
+                <label htmlFor="login-password" className="text-xs font-semibold text-foreground mb-1.5 block">Password</label>
+                <div className="relative">
+                  <Lock aria-hidden="true" size={16} className="absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground" />
+                  <input
+                    id="login-password"
+                    type={showPassword ? "text" : "password"}
+                    required
+                    value={password}
+                    onChange={(e) => setPassword(e.target.value)}
+                    placeholder="••••••••"
+                    autoComplete="current-password"
+                    className="w-full pl-10 pr-10 py-3 rounded-xl bg-secondary/50 border border-border text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-primary/40 text-sm"
+                  />
+                  <button
+                    type="button"
+                    onClick={() => setShowPassword(!showPassword)}
+                    aria-label={showPassword ? "Hide password" : "Show password"}
+                    className="absolute right-3 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground transition-colors"
+                  >
+                    {showPassword ? <EyeOff aria-hidden="true" size={16} /> : <Eye aria-hidden="true" size={16} />}
+                  </button>
+                </div>
+              </div>
+              <div className="flex justify-end">
                 <button
                   type="button"
-                  onClick={() => setShowPassword(!showPassword)}
-                  className="absolute right-3 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground transition-colors"
+                  onClick={() => { setRecoveryMode(true); setRecoverySent(false); }}
+                  className="text-sm font-semibold text-primary hover:underline"
                 >
-                  {showPassword ? <EyeOff size={16} /> : <Eye size={16} />}
+                  Forgot password?
                 </button>
               </div>
-            </div>
-            <button type="submit" disabled={loading} className="btn-gold w-full flex items-center justify-center gap-2 py-3 text-sm mt-2">
-              <LogIn size={16} />
-              {loading ? "Signing in..." : "Sign In"}
-            </button>
-          </form>
+              <button type="submit" disabled={loading} className="btn-gold w-full flex items-center justify-center gap-2 py-3 text-sm mt-2">
+                <LogIn aria-hidden="true" size={16} />
+                {loading ? "Signing in..." : "Sign In"}
+              </button>
+            </form>
+          )}
 
           <p className="text-center text-sm text-muted-foreground mt-6">
             Don't have an account?{" "}

@@ -7,10 +7,11 @@ import {
 import FeaturedItemCard, { FeaturedItem } from "@/components/FeaturedItemCard";
 import VendorCard, { VendorData } from "@/components/VendorCard";
 import PremiumCategoryCard from "@/components/PremiumCategoryCard";
-import CheckoutDrawer from "@/components/CheckoutDrawer";
+import CartDrawer from "@/components/CartDrawer";
 import GlobalFooter from "@/components/GlobalFooter";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/hooks/useAuth";
+import { useUnifiedCart } from "@/hooks/useUnifiedCart";
 
 const categoryCards = [
   {
@@ -85,9 +86,9 @@ const HorizontalScrollRow = ({
 const DashboardHomeSection = ({ firstName, greeting, setActiveSection }: Props) => {
   const navigate = useNavigate();
   const { profile } = useAuth();
+  const { addItem } = useUnifiedCart();
   const [items, setItems] = useState<FeaturedItem[]>([]);
   const [vendors, setVendors] = useState<VendorData[]>([]);
-  const [selectedItem, setSelectedItem] = useState<FeaturedItem | null>(null);
   const [drawerOpen, setDrawerOpen] = useState(false);
   const [itemsLoading, setItemsLoading] = useState(true);
   const [vendorsLoading, setVendorsLoading] = useState(true);
@@ -166,8 +167,18 @@ const DashboardHomeSection = ({ firstName, greeting, setActiveSection }: Props) 
     fetchVendors();
   }, []);
 
-  const handleBuyNow = (item: FeaturedItem) => {
-    setSelectedItem(item);
+  const handleAddToCart = (item: FeaturedItem) => {
+    addItem({
+      offer_id: item.id,
+      item_name: item.item_name,
+      unit_price: item.price,
+      image_url: item.image_url,
+      quantity: 1,
+      item_type: item.item_type,
+      store_id: item.sme_id ?? 0,
+      store_name: item.store_name,
+      sme_id: item.sme_id,
+    });
     setDrawerOpen(true);
   };
 
@@ -249,7 +260,7 @@ const DashboardHomeSection = ({ firstName, greeting, setActiveSection }: Props) 
             [...Array(5)].map((_, i) => <SkeletonCard key={i} />)
           ) : (
             recommended.map((item, i) => (
-              <FeaturedItemCard key={item.id} item={item} index={i} onBuyNow={handleBuyNow} onVisitStore={(it) => navigate(`/store/${it.sme_id || 1}`)} />
+              <FeaturedItemCard key={item.id} item={item} index={i} onAddToCart={handleAddToCart} onVisitStore={(it) => navigate(`/store/${it.sme_id || 1}`)} />
             ))
           )}
         </div>
@@ -272,7 +283,7 @@ const DashboardHomeSection = ({ firstName, greeting, setActiveSection }: Props) 
             [...Array(5)].map((_, i) => <SkeletonCard key={i} />)
           ) : (
             trending.map((item, i) => (
-              <FeaturedItemCard key={item.id} item={item} index={i} onBuyNow={handleBuyNow} onVisitStore={(it) => navigate(`/store/${it.sme_id || 1}`)} variant="trending" />
+              <FeaturedItemCard key={item.id} item={item} index={i} onAddToCart={handleAddToCart} onVisitStore={(it) => navigate(`/store/${it.sme_id || 1}`)} variant="trending" />
             ))
           )}
         </div>
@@ -295,7 +306,7 @@ const DashboardHomeSection = ({ firstName, greeting, setActiveSection }: Props) 
             [...Array(5)].map((_, i) => <SkeletonCard key={i} />)
           ) : (
             (hotDeals.length > 0 ? hotDeals : items.slice(0, 6)).map((item, i) => (
-              <FeaturedItemCard key={item.id} item={item} index={i} onBuyNow={handleBuyNow} onVisitStore={(it) => navigate(`/store/${it.sme_id || 1}`)} variant="hot" />
+              <FeaturedItemCard key={item.id} item={item} index={i} onAddToCart={handleAddToCart} onVisitStore={(it) => navigate(`/store/${it.sme_id || 1}`)} variant="hot" />
             ))
           )}
         </div>
@@ -351,7 +362,7 @@ const DashboardHomeSection = ({ firstName, greeting, setActiveSection }: Props) 
         </div>
       </div>
 
-      <CheckoutDrawer open={drawerOpen} onOpenChange={setDrawerOpen} item={selectedItem} />
+      <CartDrawer open={drawerOpen} onOpenChange={setDrawerOpen} />
 
       <GlobalFooter />
     </div>

@@ -1,5 +1,5 @@
 import { motion } from "framer-motion";
-import { BadgeCheck, Heart, Star, Truck, Package, Sparkles, MessageCircle, Loader2 } from "lucide-react";
+import { BadgeCheck, Heart, Star, Truck, Package, Sparkles, MessageCircle, Loader2, ShoppingCart } from "lucide-react";
 import { useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { supabase } from "@/integrations/supabase/client";
@@ -36,13 +36,13 @@ interface ThemeClasses {
 interface FeaturedItemCardProps {
   item: FeaturedItem;
   index?: number;
-  onBuyNow?: (item: FeaturedItem) => void;
+  onAddToCart?: (item: FeaturedItem) => void;
   onVisitStore?: (item: FeaturedItem) => void;
   variant?: "default" | "hot" | "trending";
   themeClasses?: ThemeClasses;
 }
 
-const FeaturedItemCard = ({ item, index = 0, onBuyNow, onVisitStore, variant = "default", themeClasses }: FeaturedItemCardProps) => {
+const FeaturedItemCard = ({ item, index = 0, onAddToCart, onVisitStore, variant = "default", themeClasses }: FeaturedItemCardProps) => {
   const navigate = useNavigate();
   const [messagingLoading, setMessagingLoading] = useState(false);
   const savings = item.old_price ? Math.round(((item.old_price - item.price) / item.old_price) * 100) : 0;
@@ -167,14 +167,14 @@ const FeaturedItemCard = ({ item, index = 0, onBuyNow, onVisitStore, variant = "
         </div>
         <div className="flex flex-col gap-1.5">
           <button
-            onClick={() => onBuyNow?.(item)}
+            onClick={() => onAddToCart?.(item)}
             className={`w-full flex items-center justify-center gap-1 text-[11px] py-2 px-2.5 rounded-lg font-bold transition-all ${
               themeClasses
                 ? `${themeClasses.btnBg} ${themeClasses.btnHover} ${themeClasses.btnText}`
                 : "btn-gold"
             }`}
           >
-            {isService ? "📅 BOOK" : "🛒 BUY"}
+            <ShoppingCart size={12} /> Add to Cart
           </button>
           <button
             onClick={handleMessageSeller}

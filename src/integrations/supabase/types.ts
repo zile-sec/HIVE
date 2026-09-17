@@ -10,7 +10,7 @@ export type Database = {
   // Allows to automatically instantiate createClient with right options
   // instead of createClient<Database, { PostgrestVersion: 'XX' }>(URL, KEY)
   __InternalSupabase: {
-    PostgrestVersion: "14.4"
+    PostgrestVersion: "14.5"
   }
   public: {
     Tables: {
@@ -77,6 +77,47 @@ export type Database = {
             columns: ["store_id"]
             isOneToOne: true
             referencedRelation: "sme_stores"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      commission_ledger: {
+        Row: {
+          amount: number
+          created_at: string
+          id: string
+          metadata: Json | null
+          order_id: number
+          reference_id: string | null
+          source: string
+          type: string
+        }
+        Insert: {
+          amount: number
+          created_at?: string
+          id?: string
+          metadata?: Json | null
+          order_id: number
+          reference_id?: string | null
+          source: string
+          type?: string
+        }
+        Update: {
+          amount?: number
+          created_at?: string
+          id?: string
+          metadata?: Json | null
+          order_id?: number
+          reference_id?: string | null
+          source?: string
+          type?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "commission_ledger_order_id_fkey"
+            columns: ["order_id"]
+            isOneToOne: false
+            referencedRelation: "orders"
             referencedColumns: ["id"]
           },
         ]
@@ -1084,12 +1125,14 @@ export type Database = {
           customer_phone_legacy: string | null
           delivered_at: string | null
           delivery_address: string | null
+          delivery_fee: number | null
           delivery_lat: number | null
           delivery_long: number | null
           delivery_status: string | null
           distance_km: number | null
           dropoff_lat: number | null
           dropoff_long: number | null
+          grand_total: number | null
           hive_skim_amount: number | null
           id: number
           is_resold_item: boolean | null
@@ -1100,6 +1143,7 @@ export type Database = {
           offer_id: number | null
           otp_code: string | null
           otp_verified: boolean | null
+          parent_order_id: number | null
           picked_up_at: string | null
           quantity: number | null
           rider_actor_id: string | null
@@ -1134,12 +1178,14 @@ export type Database = {
           customer_phone_legacy?: string | null
           delivered_at?: string | null
           delivery_address?: string | null
+          delivery_fee?: number | null
           delivery_lat?: number | null
           delivery_long?: number | null
           delivery_status?: string | null
           distance_km?: number | null
           dropoff_lat?: number | null
           dropoff_long?: number | null
+          grand_total?: number | null
           hive_skim_amount?: number | null
           id?: number
           is_resold_item?: boolean | null
@@ -1150,6 +1196,7 @@ export type Database = {
           offer_id?: number | null
           otp_code?: string | null
           otp_verified?: boolean | null
+          parent_order_id?: number | null
           picked_up_at?: string | null
           quantity?: number | null
           rider_actor_id?: string | null
@@ -1184,12 +1231,14 @@ export type Database = {
           customer_phone_legacy?: string | null
           delivered_at?: string | null
           delivery_address?: string | null
+          delivery_fee?: number | null
           delivery_lat?: number | null
           delivery_long?: number | null
           delivery_status?: string | null
           distance_km?: number | null
           dropoff_lat?: number | null
           dropoff_long?: number | null
+          grand_total?: number | null
           hive_skim_amount?: number | null
           id?: number
           is_resold_item?: boolean | null
@@ -1200,6 +1249,7 @@ export type Database = {
           offer_id?: number | null
           otp_code?: string | null
           otp_verified?: boolean | null
+          parent_order_id?: number | null
           picked_up_at?: string | null
           quantity?: number | null
           rider_actor_id?: string | null
@@ -1254,6 +1304,13 @@ export type Database = {
             columns: ["offer_id"]
             isOneToOne: false
             referencedRelation: "hive_catalogue"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "orders_parent_order_id_fkey"
+            columns: ["parent_order_id"]
+            isOneToOne: false
+            referencedRelation: "orders"
             referencedColumns: ["id"]
           },
           {
@@ -1564,6 +1621,47 @@ export type Database = {
           },
         ]
       }
+      rider_profiles: {
+        Row: {
+          actor_id: string
+          created_at: string
+          current_lat: number | null
+          current_lng: number | null
+          is_available: boolean
+          last_location_update: string | null
+          rating: number
+          vehicle_type: string | null
+        }
+        Insert: {
+          actor_id: string
+          created_at?: string
+          current_lat?: number | null
+          current_lng?: number | null
+          is_available?: boolean
+          last_location_update?: string | null
+          rating?: number
+          vehicle_type?: string | null
+        }
+        Update: {
+          actor_id?: string
+          created_at?: string
+          current_lat?: number | null
+          current_lng?: number | null
+          is_available?: boolean
+          last_location_update?: string | null
+          rating?: number
+          vehicle_type?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "rider_profiles_actor_id_fkey"
+            columns: ["actor_id"]
+            isOneToOne: true
+            referencedRelation: "actors"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       riders: {
         Row: {
           created_at: string
@@ -1642,6 +1740,8 @@ export type Database = {
           hero_title: string | null
           id: number
           is_published: boolean | null
+          lat: number | null
+          lng: number | null
           logo_url: string | null
           message_debt: number | null
           owner_user_id: string
@@ -1662,6 +1762,8 @@ export type Database = {
           hero_title?: string | null
           id?: number
           is_published?: boolean | null
+          lat?: number | null
+          lng?: number | null
           logo_url?: string | null
           message_debt?: number | null
           owner_user_id: string
@@ -1682,6 +1784,8 @@ export type Database = {
           hero_title?: string | null
           id?: number
           is_published?: boolean | null
+          lat?: number | null
+          lng?: number | null
           logo_url?: string | null
           message_debt?: number | null
           owner_user_id?: string
@@ -1731,6 +1835,48 @@ export type Database = {
           },
           {
             foreignKeyName: "store_reviews_store_id_fkey"
+            columns: ["store_id"]
+            isOneToOne: false
+            referencedRelation: "sme_stores"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      sub_orders: {
+        Row: {
+          created_at: string
+          id: number
+          order_id: number
+          status: string
+          store_id: number
+          subtotal: number
+        }
+        Insert: {
+          created_at?: string
+          id?: number
+          order_id: number
+          status?: string
+          store_id: number
+          subtotal: number
+        }
+        Update: {
+          created_at?: string
+          id?: number
+          order_id?: number
+          status?: string
+          store_id?: number
+          subtotal?: number
+        }
+        Relationships: [
+          {
+            foreignKeyName: "sub_orders_order_id_fkey"
+            columns: ["order_id"]
+            isOneToOne: false
+            referencedRelation: "orders"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "sub_orders_store_id_fkey"
             columns: ["store_id"]
             isOneToOne: false
             referencedRelation: "sme_stores"
@@ -1876,9 +2022,31 @@ export type Database = {
       }
     }
     Functions: {
+      assign_rider_to_delivery: {
+        Args: {
+          p_delivery_id: string
+          p_first_stop_lat: number
+          p_first_stop_lng: number
+        }
+        Returns: {
+          estimated_pickup_minutes: number
+          rider_id: string
+          rider_name: string
+        }[]
+      }
       cancel_order_by_buyer: {
         Args: { p_buyer_actor_id: string; p_order_id: number }
         Returns: Json
+      }
+      check_cart_availability: {
+        Args: { p_items: Json }
+        Returns: {
+          available_quantity: number
+          is_available: boolean
+          item_id: number
+          item_name: string
+          store_id: number
+        }[]
       }
       claim_delivery_bounty: {
         Args: { p_order_id: number; p_rider_user_id: string }
@@ -1907,6 +2075,7 @@ export type Database = {
         }
         Returns: Json
       }
+      earth: { Args: never; Returns: number }
       ensure_store_for_user: {
         Args: { target_user_id: string }
         Returns: {
@@ -1920,6 +2089,8 @@ export type Database = {
           hero_title: string | null
           id: number
           is_published: boolean | null
+          lat: number | null
+          lng: number | null
           logo_url: string | null
           message_debt: number | null
           owner_user_id: string
@@ -1966,13 +2137,13 @@ export type Database = {
       get_guest_conversations: {
         Args: { p_guest_token: string }
         Returns: {
-          id: string
-          order_id: number
+          context_order_id: number
           guest_tracking_token: string
-          participant_1: string
-          participant_2: string
+          id: string
           last_message: string
           last_message_at: string
+          participant_a: string
+          participant_b: string
         }[]
       }
       get_guest_order: {
@@ -2059,31 +2230,78 @@ export type Database = {
         Args: { p_message_ids: string[]; p_user_id: string }
         Returns: undefined
       }
-      secure_place_order: {
+      secure_place_multi_store_order: {
         Args: {
-          p_buyer_id?: string
-          p_customer_actor_id?: string
-          p_customer_name?: string
-          p_customer_phone?: string
-          p_delivery_address?: string
-          p_item_id?: number
-          p_item_type?: string
-          p_quantity?: number
-          p_scheduled_date?: string
-          p_service_notes?: string
-          p_sme_id?: number
-          p_store_id?: number
+          p_customer_actor_id: string
+          p_customer_name: string
+          p_customer_phone: string
+          p_delivery_address: string
+          p_delivery_lat: number
+          p_delivery_lng: number
+          p_items: Json
         }
         Returns: {
-          conversation_id: string
-          message: string
+          delivery_fee: number
+          delivery_id: string
+          grand_total: number
           order_id: number
           otp_code: string
-          status: string
-          total_to_pay: number
+          sub_order_ids: number[]
+          total_amount: number
           tracking_token: string
         }[]
       }
+      secure_place_order:
+        | {
+            Args: {
+              p_buyer_id?: string
+              p_customer_actor_id?: string
+              p_customer_name?: string
+              p_customer_phone?: string
+              p_delivery_address?: string
+              p_item_id?: number
+              p_item_type?: string
+              p_quantity?: number
+              p_scheduled_date?: string
+              p_service_notes?: string
+              p_sme_id?: number
+              p_store_id?: number
+            }
+            Returns: {
+              conversation_id: string
+              message: string
+              order_id: number
+              otp_code: string
+              status: string
+              total_to_pay: number
+              tracking_token: string
+            }[]
+          }
+        | {
+            Args: {
+              p_buyer_id?: string
+              p_customer_actor_id?: string
+              p_customer_name?: string
+              p_customer_phone?: string
+              p_delivery_address?: string
+              p_item_id?: number
+              p_item_type?: string
+              p_quantity?: number
+              p_scheduled_date?: string
+              p_service_notes?: string
+              p_sme_id?: number
+              p_store_id?: number
+            }
+            Returns: {
+              conversation_id: string
+              message: string
+              order_id: number
+              otp_code: string
+              status: string
+              total_to_pay: number
+              tracking_token: string
+            }[]
+          }
       send_conversation_message: {
         Args: {
           p_content: string
@@ -2091,6 +2309,14 @@ export type Database = {
           p_guest_session_id?: string
         }
         Returns: Json
+      }
+      settle_order_commission: {
+        Args: { p_order_id: number }
+        Returns: {
+          rider_commission: number
+          store_commission: number
+          total_commission: number
+        }[]
       }
       submit_store_review: {
         Args: {
@@ -2102,6 +2328,18 @@ export type Database = {
         Returns: {
           error: string
           review_id: string
+          success: boolean
+        }[]
+      }
+      update_delivery_status: {
+        Args: {
+          p_delivery_id: string
+          p_rider_lat?: number
+          p_rider_lng?: number
+          p_status: string
+        }
+        Returns: {
+          message: string
           success: boolean
         }[]
       }
@@ -2135,12 +2373,12 @@ export type Tables<
   DefaultSchemaTableNameOrOptions extends
     | keyof (DefaultSchema["Tables"] & DefaultSchema["Views"])
     | { schema: keyof DatabaseWithoutInternals },
-  TableName extends DefaultSchemaTableNameOrOptions extends {
+  TableName extends (DefaultSchemaTableNameOrOptions extends {
     schema: keyof DatabaseWithoutInternals
   }
     ? keyof (DatabaseWithoutInternals[DefaultSchemaTableNameOrOptions["schema"]]["Tables"] &
         DatabaseWithoutInternals[DefaultSchemaTableNameOrOptions["schema"]]["Views"])
-    : never = never,
+    : never) = never,
 > = DefaultSchemaTableNameOrOptions extends {
   schema: keyof DatabaseWithoutInternals
 }
@@ -2164,11 +2402,11 @@ export type TablesInsert<
   DefaultSchemaTableNameOrOptions extends
     | keyof DefaultSchema["Tables"]
     | { schema: keyof DatabaseWithoutInternals },
-  TableName extends DefaultSchemaTableNameOrOptions extends {
+  TableName extends (DefaultSchemaTableNameOrOptions extends {
     schema: keyof DatabaseWithoutInternals
   }
     ? keyof DatabaseWithoutInternals[DefaultSchemaTableNameOrOptions["schema"]]["Tables"]
-    : never = never,
+    : never) = never,
 > = DefaultSchemaTableNameOrOptions extends {
   schema: keyof DatabaseWithoutInternals
 }
@@ -2189,11 +2427,11 @@ export type TablesUpdate<
   DefaultSchemaTableNameOrOptions extends
     | keyof DefaultSchema["Tables"]
     | { schema: keyof DatabaseWithoutInternals },
-  TableName extends DefaultSchemaTableNameOrOptions extends {
+  TableName extends (DefaultSchemaTableNameOrOptions extends {
     schema: keyof DatabaseWithoutInternals
   }
     ? keyof DatabaseWithoutInternals[DefaultSchemaTableNameOrOptions["schema"]]["Tables"]
-    : never = never,
+    : never) = never,
 > = DefaultSchemaTableNameOrOptions extends {
   schema: keyof DatabaseWithoutInternals
 }
@@ -2214,11 +2452,11 @@ export type Enums<
   DefaultSchemaEnumNameOrOptions extends
     | keyof DefaultSchema["Enums"]
     | { schema: keyof DatabaseWithoutInternals },
-  EnumName extends DefaultSchemaEnumNameOrOptions extends {
+  EnumName extends (DefaultSchemaEnumNameOrOptions extends {
     schema: keyof DatabaseWithoutInternals
   }
     ? keyof DatabaseWithoutInternals[DefaultSchemaEnumNameOrOptions["schema"]]["Enums"]
-    : never = never,
+    : never) = never,
 > = DefaultSchemaEnumNameOrOptions extends {
   schema: keyof DatabaseWithoutInternals
 }
@@ -2231,11 +2469,11 @@ export type CompositeTypes<
   PublicCompositeTypeNameOrOptions extends
     | keyof DefaultSchema["CompositeTypes"]
     | { schema: keyof DatabaseWithoutInternals },
-  CompositeTypeName extends PublicCompositeTypeNameOrOptions extends {
+  CompositeTypeName extends (PublicCompositeTypeNameOrOptions extends {
     schema: keyof DatabaseWithoutInternals
   }
     ? keyof DatabaseWithoutInternals[PublicCompositeTypeNameOrOptions["schema"]]["CompositeTypes"]
-    : never = never,
+    : never) = never,
 > = PublicCompositeTypeNameOrOptions extends {
   schema: keyof DatabaseWithoutInternals
 }

@@ -2,12 +2,16 @@ import { useState, useRef, useEffect, useCallback } from 'react';
 import { ChevronDown, Upload, Plus, Trash2, Edit, Loader2, Copy, Check, ExternalLink, Zap, Percent, X, Palette, Image, Sliders, Banner } from 'lucide-react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { toast } from 'sonner';
-import { generateOfferVariants, generateSmartSectionContent } from '@/lib/offerEngine';
-import { supabase } from '@/integrations/supabase/client';
-import { BUSINESS_TYPE_PRESETS } from '@/lib/storefrontConfig';
+import { BUSINESS_TYPE_PRESETS, type StorefrontConfig } from '@/lib/storefrontConfig';
+
+interface EditorProduct {
+  id: number | string;
+  product_name: string | null;
+  price: number | null;
+  image_url: string | null;
+}
 
 interface EditorPanelProps {
-  store: any;
   brandName: string;
   onBrandNameChange: (val: string) => void;
   description: string;
@@ -26,10 +30,10 @@ interface EditorPanelProps {
   onSlugChange: (val: string) => void;
   storeUrl: string;
   onAddProduct: () => void;
-  onEditProduct: (product: any) => void;
-  onDeleteProduct: (id: number) => void;
-  products: any[];
-  saveStatus: 'idle' | 'saving' | 'saved';
+  onEditProduct: (product: EditorProduct) => void;
+  onDeleteProduct: (id: number | string) => void;
+  products: EditorProduct[];
+  saveStatus: 'idle' | 'saving' | 'saved' | 'error';
   onLaunch: () => void;
   launching: boolean;
   onUploadFile: (file: File, folder: string) => Promise<string | null>;
@@ -48,16 +52,64 @@ interface EditorPanelProps {
   onAboutUsTextChange?: (text: string) => void;
   showDealsSection?: boolean;
   onShowDealsSectionChange?: (show: boolean) => void;
+  promos?: NonNullable<StorefrontConfig['promos']>;
+  onPromosChange?: (promos: NonNullable<StorefrontConfig['promos']>) => void;
+  dirty?: boolean;
+  saveError?: string | null;
+  savedAt?: string | null;
+  onSaveDraft?: () => void;
+  isPublished?: boolean;
+  publishing?: boolean;
+  publishError?: string | null;
+  onPause?: () => void;
+  pausing?: boolean;
 }
 
-interface Section {
+interface SectionState {
   id: string;
   title: string;
   expanded: boolean;
 }
 
+interface AccordionSectionProps {
+  section: SectionState;
+  children: React.ReactNode;
+  onToggle: (id: string) => void;
+}
+
+const AccordionSection = ({ section, children, onToggle }: AccordionSectionProps) => (
+  <div className="border-b border-border">
+    <button
+      type="button"
+      onClick={() => onToggle(section.id)}
+      className="w-full flex items-center justify-between px-4 py-3 hover:bg-secondary/30 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-primary/50"
+      aria-expanded={section.expanded}
+      aria-controls={`storefront-section-${section.id}`}
+    >
+      <h3 className="font-semibold text-foreground text-sm">{section.title}</h3>
+      <ChevronDown
+        size={18}
+        aria-hidden="true"
+        className={`text-muted-foreground transition-transform ${section.expanded ? 'rotate-180' : ''}`}
+      />
+    </button>
+    <AnimatePresence initial={false}>
+      {section.expanded && (
+        <motion.div
+          id={`storefront-section-${section.id}`}
+          initial={{ opacity: 0, height: 0 }}
+          animate={{ opacity: 1, height: 'auto' }}
+          exit={{ opacity: 0, height: 0 }}
+          className="px-4 py-4 space-y-4 bg-secondary/10"
+        >
+          {children}
+        </motion.div>
+      )}
+    </AnimatePresence>
+  </div>
+);
+
 const StorefrontEditorPanel = ({
-  store,
   brandName,
   onBrandNameChange,
   description,
@@ -97,6 +149,17 @@ const StorefrontEditorPanel = ({
   onAboutUsTextChange,
   showDealsSection = true,
   onShowDealsSectionChange,
+  promos: initialPromos = [],
+  onPromosChange,
+  dirty = false,
+  saveError,
+  savedAt,
+  onSaveDraft,
+  isPublished = false,
+  publishing = false,
+  publishError,
+  onPause,
+  pausing = false,
 }: EditorPanelProps) => {
   // Local state for inputs - prevents re-render on every keystroke
   const [localBrandName, setLocalBrandName] = useState(brandName);
@@ -165,14 +228,11 @@ const StorefrontEditorPanel = ({
     setLocalShowDealsSection(showDealsSection);
   }, [showDealsSection]);
 
-  // Load promos from store draft_data
   useEffect(() => {
-    if (store?.draft_data?.promos) {
-      setPromos(store.draft_data.promos);
-    }
-  }, [store?.draft_data]);
+    setPromos(initialPromos);
+  }, [initialPromos]);
 
-  const [sections, setSections] = useState<Section[]>([
+  const [sections, setSections] = useState<SectionState[]>([
     { id: 'identity', title: 'Store Identity', expanded: false },
     { id: 'branding', title: 'Brand Colors', expanded: false },
     { id: 'background', title: 'Background Banner', expanded: false },
@@ -188,14 +248,13 @@ const StorefrontEditorPanel = ({
   const [uploadingLogo, setUploadingLogo] = useState(false);
   const [uploadingHero, setUploadingHero] = useState(false);
   const [copyingLink, setCopyingLink] = useState(false);
-  const [addingPromo, setAddingPromo] = useState(false);
   const logoInputRef = useRef<HTMLInputElement>(null);
   const heroInputRef = useRef<HTMLInputElement>(null);
   const scrollContainerRef = useRef<HTMLDivElement>(null);
   const scrollPositionRef = useRef(0);
 
   // Promotions state
-  const [promos, setPromos] = useState<any[]>([]);
+  const [promos, setPromos] = useState<NonNullable<StorefrontConfig['promos']>>([]);
   const [showPromoForm, setShowPromoForm] = useState(false);
   const [promoCode, setPromoCode] = useState('');
   const [promoDiscount, setPromoDiscount] = useState('');
@@ -226,9 +285,9 @@ const StorefrontEditorPanel = ({
   }, []);
 
   const toggleSection = (id: string) => {
-    setSections((prev) =>
-      prev.map((s) => (s.id === id ? { ...s, expanded: !s.expanded } : s))
-    );
+    setSections((prev) => prev.map((section) => (
+      section.id === id ? { ...section, expanded: !section.expanded } : section
+    )));
   };
 
   const handleLogoUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -248,7 +307,7 @@ const StorefrontEditorPanel = ({
     const url = await onUploadFile(file, 'hero');
     if (url) {
       onHeroImageChange(url);
-      toast.success('✅ Media uploaded and live!');
+      toast.success('Media added to draft');
     }
     setUploadingHero(false);
     if (heroInputRef.current) heroInputRef.current.value = '';
@@ -271,90 +330,57 @@ const StorefrontEditorPanel = ({
   };
 
   // Promo management functions
-  const addPromo = async () => {
-    setAddingPromo(true);
-    try {
-      if (!promoCode.trim()) {
-        toast.error('Promo code required');
-        return;
-      }
-      if (!promoDiscount.trim()) {
-        toast.error('Discount value required');
-        return;
-      }
-      if (!store?.id) {
-        toast.error('Store not loaded');
-        return;
-      }
-
-      const newPromo = {
-        id: Date.now().toString(),
-        code: promoCode.toUpperCase().trim(),
-        discount: parseFloat(promoDiscount),
-        type: promoType,
-        created_at: new Date().toISOString(),
-      };
-
-      const updatedPromos = [...promos, newPromo];
-      setPromos(updatedPromos);
-
-      // Save to DB draft_data
-      await supabase.from('sme_stores').update({
-        draft_data: {
-          ...((store as any).draft_data || {}),
-          promos: updatedPromos,
-        },
-      }).eq('id', store.id);
-
-      setPromoCode('');
-      setPromoDiscount('');
-      setPromoType('percentage');
-      toast.success('✅ Promo added!');
-    } finally {
-      setAddingPromo(false);
+  const addPromo = () => {
+    if (!promoCode.trim()) {
+      toast.error('Promo code required');
+      return;
     }
-  };
-
-  const deletePromo = async (id: string) => {
-    const updatedPromos = promos.filter(p => p.id !== id);
-    setPromos(updatedPromos);
-
-    if (store?.id) {
-      await supabase.from('sme_stores').update({
-        draft_data: {
-          ...((store as any).draft_data || {}),
-          promos: updatedPromos,
-        },
-      }).eq('id', store.id);
+    if (!promoDiscount.trim() || !Number.isFinite(Number(promoDiscount))) {
+      toast.error('Discount value required');
+      return;
     }
 
-    toast.success('Promo removed');
+    const newPromo = {
+      id: Date.now().toString(),
+      code: promoCode.toUpperCase().trim(),
+      discount: parseFloat(promoDiscount),
+      type: promoType,
+      created_at: new Date().toISOString(),
+    };
+
+    const nextPromos = [...promos, newPromo];
+    setPromos(nextPromos);
+    onPromosChange?.(nextPromos);
+    setPromoCode('');
+    setPromoDiscount('');
+    setPromoType('percentage');
+    toast.success('Promo added to draft');
   };
 
-  // Branding management functions
-  const saveBrandColors = useCallback(async () => {
-    if (!store?.id) return;
-    await supabase.from('sme_stores').update({
-      storefront_config: {
-        ...((store as any).storefront_config || {}),
-        brand_colors: localBrandColors,
-      },
-    }).eq('id', store.id);
+  const deletePromo = (id: string) => {
+    const nextPromos = promos.filter((promo) => promo.id !== id);
+    setPromos(nextPromos);
+    onPromosChange?.(nextPromos);
+    toast.success('Promo removed from draft');
+  };
+
+  const handleBrandColorsChange = (colors: { primary: string; secondary: string; accent: string }) => {
+    setLocalBrandColors(colors);
+    onBrandColorsChange?.(colors);
+  };
+
+  const handleBackgroundBannerChange = (banner: { type: 'image' | 'pattern' | 'gradient'; url?: string; pattern?: string; gradient?: [string, string] }) => {
+    setLocalBackgroundBanner(banner);
+    onBackgroundBannerChange?.(banner);
+  };
+
+  const saveBrandColors = useCallback(() => {
     onBrandColorsChange?.(localBrandColors);
-    toast.success('✅ Brand colors saved!');
-  }, [store?.id, localBrandColors, onBrandColorsChange]);
+  }, [localBrandColors, onBrandColorsChange]);
 
-  const saveBackgroundBanner = useCallback(async () => {
-    if (!store?.id) return;
-    await supabase.from('sme_stores').update({
-      storefront_config: {
-        ...((store as any).storefront_config || {}),
-        background_banner: localBackgroundBanner,
-      },
-    }).eq('id', store.id);
+  const saveBackgroundBanner = useCallback(() => {
     onBackgroundBannerChange?.(localBackgroundBanner);
-    toast.success('✅ Background banner saved!');
-  }, [store?.id, localBackgroundBanner, onBackgroundBannerChange]);
+  }, [localBackgroundBanner, onBackgroundBannerChange]);
 
   const handleFeatureImageUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
@@ -376,7 +402,7 @@ const StorefrontEditorPanel = ({
     setUploadingBanner(true);
     const url = await onUploadFile(file, 'hero');
     if (url) {
-      setLocalBackgroundBanner({ ...localBackgroundBanner, type: 'image', url });
+      handleBackgroundBannerChange({ ...localBackgroundBanner, type: 'image', url });
       toast.success('✅ Banner uploaded!');
     }
     setUploadingBanner(false);
@@ -385,114 +411,73 @@ const StorefrontEditorPanel = ({
 
   const handleAboutUsChange = (text: string) => {
     setLocalAboutUsText(text);
+    onAboutUsTextChange?.(text);
   };
 
-  const saveAboutUs = useCallback(async () => {
-    if (!store?.id) return;
-    await supabase.from('sme_stores').update({
-      storefront_config: {
-        ...((store as any).storefront_config || {}),
-        about_us_text: localAboutUsText,
-      },
-    }).eq('id', store.id);
+  const saveAboutUs = useCallback(() => {
     onAboutUsTextChange?.(localAboutUsText);
-    toast.success('✅ About Us saved!');
-  }, [store?.id, localAboutUsText, onAboutUsTextChange]);
+  }, [localAboutUsText, onAboutUsTextChange]);
 
   const toggleShowDeals = () => {
     const newValue = !localShowDealsSection;
     setLocalShowDealsSection(newValue);
     onShowDealsSectionChange?.(newValue);
-    
-    if (store?.id) {
-      supabase.from('sme_stores').update({
-        storefront_config: {
-          ...((store as any).storefront_config || {}),
-          show_deals_section: newValue,
-        },
-      }).eq('id', store.id);
-    }
-  };
-
-  const SaveIndicator = () => {
-    if (saveStatus === 'saving') {
-      return (
-        <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}
-          className="flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-secondary/70 border border-border text-xs font-semibold text-muted-foreground">
-          <Loader2 size={12} className="animate-spin" /> Saving…
-        </motion.div>
-      );
-    }
-    if (saveStatus === 'saved') {
-      return (
-        <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}
-          className="flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-primary/10 border border-primary/30 text-xs font-semibold text-primary">
-          <Check size={12} /> Saved
-        </motion.div>
-      );
-    }
-    return null;
   };
 
   const inputClass = 'w-full px-3 py-2 rounded-lg bg-secondary/50 border border-border text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-primary/40 text-sm';
 
-  const Section = ({
-    section,
-    children,
-  }: {
-    section: Section;
-    children: React.ReactNode;
-  }) => (
-    <div className="border-b border-border">
-      <button
-        onClick={() => toggleSection(section.id)}
-        className="w-full flex items-center justify-between px-4 py-3 hover:bg-secondary/30 transition-colors"
-      >
-        <h3 className="font-semibold text-foreground text-sm">{section.title}</h3>
-        <ChevronDown
-          size={18}
-          className={`text-muted-foreground transition-transform ${
-            section.expanded ? 'rotate-180' : ''
-          }`}
-        />
-      </button>
-      <AnimatePresence>
-        {section.expanded && (
-          <motion.div
-            initial={{ opacity: 0, height: 0 }}
-            animate={{ opacity: 1, height: 'auto' }}
-            exit={{ opacity: 0, height: 0 }}
-            className="px-4 py-4 space-y-4 bg-secondary/10"
-          >
-            {children}
-          </motion.div>
-        )}
-      </AnimatePresence>
-    </div>
-  );
-
   return (
-    <div className="h-full bg-card flex flex-col">
-      <style>{`@keyframes spin { from { transform: rotate(0deg); } to { transform: rotate(360deg); } }`}</style>
-      {/* Header */}
-      <div className="sticky top-0 bg-card border-b border-border px-4 py-3 z-10">
-        <div className="flex items-center justify-between gap-2">
-          <SaveIndicator />
-          <button
-            onClick={onLaunch}
-            disabled={launching}
-            className="btn-gold px-4 py-2 text-xs font-bold disabled:opacity-60 flex items-center gap-1.5"
-          >
-            {launching ? <Loader2 size={14} className="animate-spin" /> : <Zap size={14} />}
-            Launch
-          </button>
+    <div className="h-full min-h-0 bg-card flex flex-col">
+      <div className="sticky top-0 bg-card/90 backdrop-blur-md border-b border-border px-4 py-3 z-10 space-y-3">
+        <div className="flex items-start justify-between gap-3">
+          <div className="min-w-0" aria-live="polite">
+            <p className="text-xs font-semibold text-foreground">
+              {saveStatus === 'saving' ? 'Saving draft…' : saveStatus === 'error' ? 'Draft needs attention' : dirty ? 'Unsaved changes' : 'All changes saved'}
+            </p>
+            {savedAt && !dirty && saveStatus === 'saved' && (
+              <p className="text-[10px] text-muted-foreground mt-0.5">Saved {new Date(savedAt).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })}</p>
+            )}
+            {(saveError || publishError) && <p className="text-[10px] text-destructive mt-0.5">{saveError || publishError}</p>}
+          </div>
+          <div className="flex items-center gap-2 shrink-0">
+            <button
+              type="button"
+              onClick={onSaveDraft}
+              disabled={!dirty || saveStatus === 'saving'}
+              className="px-3 py-2 rounded-lg border border-primary/40 text-primary text-xs font-bold hover:bg-primary/10 disabled:opacity-50 disabled:cursor-not-allowed transition-colors active:scale-[0.98]"
+            >
+              {saveStatus === 'saving' ? <Loader2 size={13} className="inline mr-1 animate-spin" /> : <Check size={13} className="inline mr-1" />}
+              Save Draft
+            </button>
+            {isPublished && (
+              <button
+                type="button"
+                onClick={onPause}
+                disabled={pausing}
+                className="px-3 py-2 rounded-lg border border-border text-muted-foreground text-xs font-bold hover:text-foreground hover:bg-secondary disabled:opacity-50 transition-colors active:scale-[0.98]"
+              >
+                {pausing ? <Loader2 size={13} className="inline mr-1 animate-spin" /> : null}
+                Pause
+              </button>
+            )}
+            <button
+              type="button"
+              onClick={onLaunch}
+              disabled={launching || dirty || saveStatus === 'saving'}
+              className="btn-gold px-3 py-2 text-xs font-bold disabled:opacity-60 flex items-center gap-1.5 active:scale-[0.98]"
+            >
+              {launching ? <Loader2 size={14} className="animate-spin" /> : <Zap size={14} />}
+              {isPublished ? 'Publish Updates' : 'Publish'}
+            </button>
+          </div>
         </div>
+        <p className="text-[10px] text-muted-foreground">Draft Preview is private. Publish when the storefront is ready.</p>
       </div>
 
       {/* Sections */}
       <div className="flex-1 overflow-y-auto" ref={scrollContainerRef}>
         {/* STORE IDENTITY */}
-        <Section section={sections.find((s) => s.id === 'identity')!}>
+        <AccordionSection section={sections.find((s) => s.id === 'identity')!} onToggle={toggleSection}>
           <div className="space-y-3">
             {/* Logo */}
             <div>
@@ -517,7 +502,7 @@ const StorefrontEditorPanel = ({
               <label className="text-xs font-semibold text-foreground mb-1 block">Store Name</label>
               <input
                 value={localBrandName}
-                onChange={(e) => setLocalBrandName(e.target.value)}
+                onChange={(e) => { const value = e.target.value; setLocalBrandName(value); onBrandNameChange(value); }}
                 onBlur={() => onBrandNameChange(localBrandName)}
                 placeholder="e.g. Lusaka Threads"
                 className={inputClass}
@@ -561,7 +546,7 @@ const StorefrontEditorPanel = ({
                 <span className="text-xs text-muted-foreground">/store/</span>
                 <input
                   value={localStoreSlug}
-                  onChange={(e) => setLocalStoreSlug(e.target.value)}
+                  onChange={(e) => { const value = e.target.value; setLocalStoreSlug(value); onSlugChange(value); }}
                   onBlur={() => onSlugChange(localStoreSlug)}
                   placeholder="store-name"
                   className={inputClass}
@@ -576,7 +561,7 @@ const StorefrontEditorPanel = ({
               </label>
               <textarea
                 value={localDescription}
-                onChange={(e) => setLocalDescription(e.target.value.slice(0, 120))}
+                onChange={(e) => { const value = e.target.value.slice(0, 120); setLocalDescription(value); onDescriptionChange(value); }}
                 onBlur={() => onDescriptionChange(localDescription)}
                 placeholder="Tell customers about your store..."
                 rows={2}
@@ -591,17 +576,17 @@ const StorefrontEditorPanel = ({
               <label className="text-xs font-semibold text-foreground mb-1 block">WhatsApp Number</label>
               <input
                 value={localWhatsappNumber}
-                onChange={(e) => setLocalWhatsappNumber(e.target.value)}
+                onChange={(e) => { const value = e.target.value; setLocalWhatsappNumber(value); onWhatsappChange(value); }}
                 onBlur={() => onWhatsappChange(localWhatsappNumber)}
                 placeholder="+260 9XX XXX XXX"
                 className={inputClass}
               />
             </div>
           </div>
-        </Section>
+        </AccordionSection>
 
         {/* BRAND COLORS */}
-        <Section section={sections.find((s) => s.id === 'branding')!}>
+        <AccordionSection section={sections.find((s) => s.id === 'branding')!} onToggle={toggleSection}>
           <div className="space-y-3">
             <p className="text-xs text-muted-foreground">These colors will be applied to your storefront cards, buttons, and accents.</p>
             <div className="grid grid-cols-3 gap-2">
@@ -611,13 +596,13 @@ const StorefrontEditorPanel = ({
                   <input
                     type="color"
                     value={localBrandColors.primary}
-                    onChange={(e) => setLocalBrandColors({ ...localBrandColors, primary: e.target.value })}
+                    onChange={(e) => handleBrandColorsChange({ ...localBrandColors, primary: e.target.value })}
                     className="w-8 h-8 rounded border border-border cursor-pointer"
                   />
                   <input
                     type="text"
                     value={localBrandColors.primary}
-                    onChange={(e) => setLocalBrandColors({ ...localBrandColors, primary: e.target.value })}
+                    onChange={(e) => handleBrandColorsChange({ ...localBrandColors, primary: e.target.value })}
                     onBlur={saveBrandColors}
                     className={inputClass}
                     placeholder="#B37C1C"
@@ -630,13 +615,13 @@ const StorefrontEditorPanel = ({
                   <input
                     type="color"
                     value={localBrandColors.secondary}
-                    onChange={(e) => setLocalBrandColors({ ...localBrandColors, secondary: e.target.value })}
+                    onChange={(e) => handleBrandColorsChange({ ...localBrandColors, secondary: e.target.value })}
                     className="w-8 h-8 rounded border border-border cursor-pointer"
                   />
                   <input
                     type="text"
                     value={localBrandColors.secondary}
-                    onChange={(e) => setLocalBrandColors({ ...localBrandColors, secondary: e.target.value })}
+                    onChange={(e) => handleBrandColorsChange({ ...localBrandColors, secondary: e.target.value })}
                     onBlur={saveBrandColors}
                     className={inputClass}
                     placeholder="#D4A574"
@@ -649,13 +634,13 @@ const StorefrontEditorPanel = ({
                   <input
                     type="color"
                     value={localBrandColors.accent}
-                    onChange={(e) => setLocalBrandColors({ ...localBrandColors, accent: e.target.value })}
+                    onChange={(e) => handleBrandColorsChange({ ...localBrandColors, accent: e.target.value })}
                     className="w-8 h-8 rounded border border-border cursor-pointer"
                   />
                   <input
                     type="text"
                     value={localBrandColors.accent}
-                    onChange={(e) => setLocalBrandColors({ ...localBrandColors, accent: e.target.value })}
+                    onChange={(e) => handleBrandColorsChange({ ...localBrandColors, accent: e.target.value })}
                     onBlur={saveBrandColors}
                     className={inputClass}
                     placeholder="#FFFBF2"
@@ -667,7 +652,7 @@ const StorefrontEditorPanel = ({
               {Object.entries(BUSINESS_TYPE_PRESETS).map(([type, colors]) => (
                 <button
                   key={type}
-                  onClick={() => setLocalBrandColors(colors)}
+                  onClick={() => handleBrandColorsChange(colors)}
                   className="flex-1 px-2 py-1.5 text-xs font-semibold rounded-lg border transition-colors
                     hover:bg-secondary/50"
                   style={{ 
@@ -681,10 +666,10 @@ const StorefrontEditorPanel = ({
               ))}
             </div>
           </div>
-        </Section>
+        </AccordionSection>
 
         {/* BACKGROUND BANNER */}
-        <Section section={sections.find((s) => s.id === 'background')!}>
+        <AccordionSection section={sections.find((s) => s.id === 'background')!} onToggle={toggleSection}>
           <div className="space-y-3">
             <p className="text-xs text-muted-foreground">Displayed at the top of your storefront page.</p>
             
@@ -695,7 +680,7 @@ const StorefrontEditorPanel = ({
                 {(['gradient', 'image', 'pattern'] as const).map((type) => (
                   <button
                     key={type}
-                    onClick={() => setLocalBackgroundBanner({ ...localBackgroundBanner, type })}
+                    onClick={() => handleBackgroundBannerChange({ ...localBackgroundBanner, type })}
                     className={`flex-1 px-3 py-2 text-xs font-semibold rounded-lg border transition-colors ${
                       localBackgroundBanner.type === type
                         ? 'bg-primary text-primary-foreground border-primary'
@@ -717,18 +702,18 @@ const StorefrontEditorPanel = ({
                     <input
                       type="color"
                       value={localBackgroundBanner.gradient?.[0] || '#B37C1C'}
-                      onChange={(e) => setLocalBackgroundBanner({ 
-                        ...localBackgroundBanner, 
-                        gradient: [e.target.value, localBackgroundBanner.gradient?.[1] || '#1a1a2e'] 
+                      onChange={(e) => handleBackgroundBannerChange({
+                        ...localBackgroundBanner,
+                        gradient: [e.target.value, localBackgroundBanner.gradient?.[1] || '#1a1a2e']
                       })}
                       className="w-8 h-8 rounded border border-border cursor-pointer"
                     />
                     <input
                       type="text"
                       value={localBackgroundBanner.gradient?.[0] || '#B37C1C'}
-                      onChange={(e) => setLocalBackgroundBanner({ 
-                        ...localBackgroundBanner, 
-                        gradient: [e.target.value, localBackgroundBanner.gradient?.[1] || '#1a1a2e'] 
+                      onChange={(e) => handleBackgroundBannerChange({
+                        ...localBackgroundBanner,
+                        gradient: [e.target.value, localBackgroundBanner.gradient?.[1] || '#1a1a2e']
                       })}
                       onBlur={saveBackgroundBanner}
                       className={inputClass}
@@ -741,18 +726,18 @@ const StorefrontEditorPanel = ({
                     <input
                       type="color"
                       value={localBackgroundBanner.gradient?.[1] || '#1a1a2e'}
-                      onChange={(e) => setLocalBackgroundBanner({ 
-                        ...localBackgroundBanner, 
-                        gradient: [localBackgroundBanner.gradient?.[0] || '#B37C1C', e.target.value] 
+                      onChange={(e) => handleBackgroundBannerChange({
+                        ...localBackgroundBanner,
+                        gradient: [localBackgroundBanner.gradient?.[0] || '#B37C1C', e.target.value]
                       })}
                       className="w-8 h-8 rounded border border-border cursor-pointer"
                     />
                     <input
                       type="text"
                       value={localBackgroundBanner.gradient?.[1] || '#1a1a2e'}
-                      onChange={(e) => setLocalBackgroundBanner({ 
-                        ...localBackgroundBanner, 
-                        gradient: [localBackgroundBanner.gradient?.[0] || '#B37C1C', e.target.value] 
+                      onChange={(e) => handleBackgroundBannerChange({
+                        ...localBackgroundBanner,
+                        gradient: [localBackgroundBanner.gradient?.[0] || '#B37C1C', e.target.value]
                       })}
                       onBlur={saveBackgroundBanner}
                       className={inputClass}
@@ -791,7 +776,7 @@ const StorefrontEditorPanel = ({
                 <label className="text-xs font-semibold text-foreground mb-1 block">Pattern SVG</label>
                 <textarea
                   value={localBackgroundBanner.pattern || ''}
-                  onChange={(e) => setLocalBackgroundBanner({ ...localBackgroundBanner, pattern: e.target.value })}
+                  onChange={(e) => handleBackgroundBannerChange({ ...localBackgroundBanner, pattern: e.target.value })}
                   onBlur={saveBackgroundBanner}
                   placeholder='<svg>...</svg> or paste SVG markup'
                   rows={3}
@@ -808,10 +793,10 @@ const StorefrontEditorPanel = ({
               Save Background
             </button>
           </div>
-        </Section>
+        </AccordionSection>
 
         {/* ABOUT US */}
-        <Section section={sections.find((s) => s.id === 'about')!}>
+        <AccordionSection section={sections.find((s) => s.id === 'about')!} onToggle={toggleSection}>
           <div className="space-y-3">
             <p className="text-xs text-muted-foreground">Shown in the hero section of your storefront.</p>
             <div>
@@ -828,10 +813,10 @@ const StorefrontEditorPanel = ({
               <p className="text-xs text-muted-foreground mt-1">{localAboutUsText.length}/500</p>
             </div>
           </div>
-        </Section>
+        </AccordionSection>
 
         {/* HERO SECTION */}
-        <Section section={sections.find((s) => s.id === 'hero')!}>
+        <AccordionSection section={sections.find((s) => s.id === 'hero')!} onToggle={toggleSection}>
           <div className="space-y-3">
             {/* Hero Image/Video */}
             <div>
@@ -884,7 +869,7 @@ const StorefrontEditorPanel = ({
               <label className="text-xs font-semibold text-foreground mb-1 block">Main Heading</label>
               <input
                 value={localHeroTitle}
-                onChange={(e) => setLocalHeroTitle(e.target.value)}
+                onChange={(e) => { const value = e.target.value; setLocalHeroTitle(value); onHeroTitleChange(value); }}
                 onBlur={() => onHeroTitleChange(localHeroTitle)}
                 placeholder="Your store heading..."
                 className={inputClass}
@@ -896,17 +881,17 @@ const StorefrontEditorPanel = ({
               <label className="text-xs font-semibold text-foreground mb-1 block">Tagline</label>
               <input
                 value={localHeroSubtitle}
-                onChange={(e) => setLocalHeroSubtitle(e.target.value)}
+                onChange={(e) => { const value = e.target.value; setLocalHeroSubtitle(value); onHeroSubtitleChange(value); }}
                 onBlur={() => onHeroSubtitleChange(localHeroSubtitle)}
                 placeholder="Premium Quality, Fast Delivery"
                 className={inputClass}
               />
             </div>
           </div>
-        </Section>
+        </AccordionSection>
 
         {/* PRODUCTS & SERVICES */}
-        <Section section={sections.find((s) => s.id === 'products')!}>
+        <AccordionSection section={sections.find((s) => s.id === 'products')!} onToggle={toggleSection}>
           <div className="space-y-3">
             <button
               onClick={onAddProduct}
@@ -951,10 +936,10 @@ const StorefrontEditorPanel = ({
               </div>
             )}
           </div>
-        </Section>
+        </AccordionSection>
 
         {/* PROMOTIONS */}
-        <Section section={sections.find((s) => s.id === 'promotions')!}>
+        <AccordionSection section={sections.find((s) => s.id === 'promotions')!} onToggle={toggleSection}>
           <div className="space-y-4">
             <div className="flex items-center justify-between gap-2 mb-3">
               <p className="text-xs font-semibold text-foreground">Active Promos: {promos.length}</p>
@@ -1009,21 +994,10 @@ const StorefrontEditorPanel = ({
 
                 <button
                   onClick={addPromo}
-                  disabled={addingPromo}
-                  className="w-full px-3 py-2 bg-primary text-primary-foreground rounded-lg font-semibold text-xs hover:bg-primary/90 transition-colors flex items-center justify-center gap-1.5 disabled:opacity-60 disabled:cursor-not-allowed"
+                  type="button"
+                  className="w-full px-3 py-2 bg-primary text-primary-foreground rounded-lg font-semibold text-xs hover:bg-primary/90 transition-colors flex items-center justify-center gap-1.5 active:scale-[0.98]"
                 >
-                  {addingPromo ? (
-                    <>
-                      <svg width="14" height="14" viewBox="0 0 24 24" style={{ animation: 'spin 0.8s linear infinite' }}>
-                        <circle cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="3" fill="none" strokeDasharray="30 70" />
-                      </svg>
-                      Adding...
-                    </>
-                  ) : (
-                    <>
-                      <Check size={14} /> Add Promo Code
-                    </>
-                  )}
+                  <Check size={14} /> Add Promo Code
                 </button>
               </motion.div>
             )}
@@ -1056,7 +1030,7 @@ const StorefrontEditorPanel = ({
               </p>
             ) : null}
           </div>
-        </Section>
+        </AccordionSection>
 
         {/* SHOW DEALS SECTION TOGGLE */}
         <div className="border-b border-border">
@@ -1083,7 +1057,7 @@ const StorefrontEditorPanel = ({
         </div>
 
         {/* AUTO CONTENT */}
-        <Section section={sections.find((s) => s.id === 'content')!}>
+        <AccordionSection section={sections.find((s) => s.id === 'content')!} onToggle={toggleSection}>
           <div className="space-y-3">
             {[
               { label: 'How It Works', key: 'howItWorks' },
@@ -1099,10 +1073,10 @@ const StorefrontEditorPanel = ({
               </div>
             ))}
           </div>
-        </Section>
+        </AccordionSection>
 
         {/* STORE SETTINGS */}
-        <Section section={sections.find((s) => s.id === 'settings')!}>
+        <AccordionSection section={sections.find((s) => s.id === 'settings')!} onToggle={toggleSection}>
           <div className="space-y-3">
             {/* Public Link */}
             {storeUrl && (
@@ -1150,7 +1124,7 @@ const StorefrontEditorPanel = ({
               </select>
             </div>
           </div>
-        </Section>
+        </AccordionSection>
       </div>
     </div>
   );

@@ -4,7 +4,8 @@ import { motion, AnimatePresence } from "framer-motion";
 import { Loader2, ShoppingBag, X } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { toast } from "sonner";
-import CheckoutDrawer from "@/components/CheckoutDrawer";
+import CartDrawer from "@/components/CartDrawer";
+import { useUnifiedCart } from "@/hooks/useUnifiedCart";
 
 const IVORY = "#FFFBF2";
 const GOLD = "#B37C1C";
@@ -29,6 +30,7 @@ interface SMEProfile {
 const HiveLink = () => {
   const { itemId } = useParams<{ itemId: string }>();
   const navigate = useNavigate();
+  const { addItem } = useUnifiedCart();
 
   const [itemData, setItemData] = useState<HiveLinkData | null>(null);
   const [smeData, setSmeData] = useState<SMEProfile | null>(null);
@@ -112,7 +114,18 @@ const HiveLink = () => {
   const mediaUrl = itemData.digital_vault || itemData.image_url;
   const isVideo = !!itemData.digital_vault;
 
-  const handleBuyNow = () => {
+  const handleAddToCart = () => {
+    addItem({
+      offer_id: itemData.id,
+      item_name: itemData.product_name || "Product",
+      unit_price: itemData.price || 0,
+      image_url: mediaUrl || undefined,
+      quantity: 1,
+      item_type: "product",
+      store_id: itemData.sme_id || 0,
+      store_name: smeData?.brand_name || itemData.category || "The Hive",
+      sme_id: itemData.sme_id || 0,
+    });
     setDrawerOpen(true);
   };
 
@@ -222,12 +235,12 @@ const HiveLink = () => {
           </div>
         </motion.div>
 
-        {/* Fixed Pulsating BUY NOW CTA (Bottom Safe Area) */}
+        {/* Fixed Pulsating Add to Cart CTA (Bottom Safe Area) */}
         <motion.button
           initial={{ opacity: 0, scale: 0.8 }}
           animate={{ opacity: 1, scale: 1 }}
           transition={{ delay: 0.5, type: "spring", stiffness: 200 }}
-          onClick={handleBuyNow}
+          onClick={handleAddToCart}
           className="absolute bottom-6 left-1/2 -translate-x-1/2 z-40 px-8 py-4 rounded-xl text-lg font-black border-[3px] pointer-events-auto"
           style={{
             background: GOLD,
@@ -244,25 +257,15 @@ const HiveLink = () => {
             transition={{ duration: 1.5, repeat: Infinity }}
             className="inline-block"
           >
-            🛒 BUY NOW
+            🛒 Add to Cart
           </motion.span>
         </motion.button>
       </div>
 
-      {/* Checkout Drawer (Slides up over media) */}
-      <CheckoutDrawer
+      {/* Cart Drawer (Slides up over media) */}
+      <CartDrawer
         open={drawerOpen}
         onOpenChange={setDrawerOpen}
-        item={{
-          id: itemData.id,
-          item_name: itemData.product_name || "Product",
-          price: itemData.price || 0,
-          image_url: mediaUrl || undefined,
-          store_name: smeData?.brand_name || itemData.category || "The Hive",
-          sme_id: itemData.sme_id || 0,
-          store_id: itemData.sme_id || 0,
-          item_type: "product",
-        }}
       />
     </div>
   );

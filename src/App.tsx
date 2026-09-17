@@ -15,13 +15,14 @@ import Index from "./pages/Index.tsx";
 import RetailerStudioDashboard from "./pages/RetailerStudioDashboard.tsx";
 import RechargeStore from "./pages/RechargeStore.tsx";
 import Login from "./pages/Login.tsx";
+import ResetPassword from "./pages/ResetPassword.tsx";
 import Signup from "./pages/Signup.tsx";
 import Warehouse from "./pages/Warehouse.tsx";
 import GigRadar from "./pages/GigRadar.tsx";
 import CustomerDashboard from "./pages/CustomerDashboard.tsx";
 import CustomerDashboardLayout from "./components/CustomerDashboardLayout.tsx";
 import CategoryPage from "./pages/CategoryPage.tsx";
-import StorePage from "./pages/StorePage.tsx";
+import StorePage from "./pages/StorePage_v2.tsx";
 import AllReviewsPage from "./pages/AllReviewsPage.tsx";
 import PulsePublic from "./pages/PulsePublic.tsx";
 import NotFound from "./pages/NotFound.tsx";
@@ -38,10 +39,13 @@ import GrowthIncentives from "./pages/studio/GrowthIncentives.tsx";
 import AnalyticsCustomers from "./pages/studio/AnalyticsCustomers.tsx";
 import HiveEscrowWallet from "./pages/studio/HiveEscrowWallet.tsx";
 import RiderWallet from "./pages/gig/RiderWallet.tsx";
+import RiderDashboard from "./pages/gig/RiderDashboard.tsx";
 import Messages from "./pages/Messages.tsx";
 import HiveLink from "./pages/HiveLink.tsx";
 import OrderTracking from "./pages/OrderTracking.tsx";
 import GuestOrderLedger from "./pages/customer/GuestOrderLedger.tsx";
+import TrackOrder from "./pages/TrackOrder.tsx";
+import CommissionDashboard from "./pages/admin/CommissionDashboard.tsx";
 const queryClient = new QueryClient();
 
 const AppContent = () => {
@@ -55,6 +59,7 @@ const AppContent = () => {
         {/* Public */}
         <Route path="/" element={<Index />} />
         <Route path="/login" element={<Login />} />
+        <Route path="/reset-password" element={<ResetPassword />} />
         <Route path="/signup" element={<Signup />} />
         <Route path="/store/:storeKey" element={<StorePage />} />
         <Route path="/store/:storeKey/reviews" element={<AllReviewsPage />} />
@@ -92,9 +97,13 @@ const AppContent = () => {
         {/* Gig Worker — now protected */}
         <Route path="/gig-radar" element={<ProtectedRoute allowedRoles={['gig_worker']}><GigRadar /></ProtectedRoute>} />
         <Route path="/rider/wallet" element={<ProtectedRoute allowedRoles={['gig_worker']}><RiderWallet /></ProtectedRoute>} />
+        <Route path="/rider/dashboard" element={<ProtectedRoute allowedRoles={['gig_worker']}><RiderDashboard /></ProtectedRoute>} />
 
         {/* Messaging — accessible to authenticated users and guests with session */}
         <Route path="/messages" element={<ProtectedRoute allowGuests={true}><Messages /></ProtectedRoute>} />
+
+        {/* Admin — protected, admin only */}
+        <Route path="/admin/commissions" element={<ProtectedRoute allowedRoles={['admin']}><CommissionDashboard /></ProtectedRoute>} />
 
         {/* Order Tracking */}
         <Route path="/track/:order_id" element={<OrderTracking />} />

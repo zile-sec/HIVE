@@ -2,8 +2,7 @@ import { useState, useEffect } from "react";
 import { motion } from "framer-motion";
 import { useNavigate } from "react-router-dom";
 import { FolderOpen, Smartphone, Shirt, Music, UtensilsCrossed, Sparkles, ArrowRight } from "lucide-react";
-import FeaturedItemCard, { type FeaturedItem } from "@/components/FeaturedItemCard";
-import CheckoutDrawer from "@/components/CheckoutDrawer";
+import CartDrawer from "@/components/CartDrawer";
 import { supabase } from "@/integrations/supabase/client";
 
 const categoryCards = [
@@ -16,7 +15,6 @@ const categoryCards = [
 
 const Categories = () => {
   const navigate = useNavigate();
-  const [selectedItem, setSelectedItem] = useState<FeaturedItem | null>(null);
   const [drawerOpen, setDrawerOpen] = useState(false);
 
   const handleCategoryClick = (categoryLabel: string) => {
@@ -65,7 +63,7 @@ const Categories = () => {
         ))}
       </div>
 
-      <CheckoutDrawer open={drawerOpen} onOpenChange={setDrawerOpen} item={selectedItem} />
+      <CartDrawer open={drawerOpen} onOpenChange={setDrawerOpen} />
     </div>
   );
 };

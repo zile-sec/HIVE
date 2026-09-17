@@ -4,7 +4,8 @@ import { motion, AnimatePresence } from "framer-motion";
 import { Loader2, ShoppingBag, X } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { toast } from "sonner";
-import CheckoutDrawer from "@/components/CheckoutDrawer";
+import CartDrawer from "@/components/CartDrawer";
+import { useUnifiedCart } from "@/hooks/useUnifiedCart";
 
 const IVORY = "#FFFBF2";
 const GOLD = "#B37C1C";
@@ -34,13 +35,13 @@ interface HotspotData {
 const PulsePublic = () => {
   const { pulseId } = useParams<{ pulseId: string }>();
   const navigate = useNavigate();
+  const { addItem } = useUnifiedCart();
   
   const [pulseData, setPulseData] = useState<PulseData | null>(null);
   const [loading, setLoading] = useState(true);
   const [notFound, setNotFound] = useState(false);
   const [hotspots, setHotspots] = useState<HotspotData[]>([]);
   const [drawerOpen, setDrawerOpen] = useState(false);
-  const [selectedProduct, setSelectedProduct] = useState<any>(null);
 
   // Fetch pulse data on mount
   useEffect(() => {
@@ -101,15 +102,16 @@ const PulsePublic = () => {
   const isVideo = !!pulseData.digital_vault;
 
   const handleHotspotTap = (hotspot: HotspotData) => {
-    setSelectedProduct({
-      id: hotspot.product.id,
+    addItem({
+      offer_id: Number(hotspot.product.id),
       item_name: hotspot.product.name,
-      price: hotspot.product.price,
+      unit_price: hotspot.product.price,
       image_url: hotspot.product.imageUrl || pulseData.image_url,
+      quantity: 1,
+      item_type: "product",
+      store_id: pulseData.sme_id || 0,
       store_name: pulseData.product_name,
       sme_id: pulseData.sme_id,
-      store_id: pulseData.sme_id,
-      item_type: "product",
     });
     setDrawerOpen(true);
   };
@@ -196,22 +198,22 @@ const PulsePublic = () => {
           }}
         />
 
-        {/* Buy Now CTA Button */}
+        {/* Add to Cart CTA Button */}
         <motion.button
           initial={{ opacity: 0, y: 20 }}
           animate={{ opacity: 1, y: 0 }}
           transition={{ delay: 0.6 }}
           onClick={() => {
-            // Set default product from pulse data
-            setSelectedProduct({
-              id: pulseData.id,
+            addItem({
+              offer_id: pulseData.id,
               item_name: pulseData.product_name || "Product",
-              price: pulseData.price || 0,
+              unit_price: pulseData.price || 0,
               image_url: mediaUrl,
+              quantity: 1,
+              item_type: "product",
+              store_id: pulseData.sme_id || 0,
               store_name: pulseData.category,
               sme_id: pulseData.sme_id,
-              store_id: pulseData.sme_id,
-              item_type: "product",
             });
             setDrawerOpen(true);
           }}
@@ -222,15 +224,14 @@ const PulsePublic = () => {
             borderColor: IVORY,
           }}
         >
-          ⚡ BUY NOW
+          ⚡ Add to Cart
         </motion.button>
       </div>
 
-      {/* Checkout Drawer */}
-      <CheckoutDrawer
+      {/* Cart Drawer */}
+      <CartDrawer
         open={drawerOpen}
         onOpenChange={setDrawerOpen}
-        item={selectedProduct}
       />
     </div>
   );

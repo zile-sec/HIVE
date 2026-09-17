@@ -28,3 +28,6 @@ dist-ssr
 # Agent tooling (not project files)
 .opencode/
 Skills/
+
+# Supabase local state
+supabase/.temp/

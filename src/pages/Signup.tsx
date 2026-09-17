@@ -13,6 +13,8 @@ import { toast } from "sonner";
 import { motion, AnimatePresence } from "framer-motion";
 import { linkGuestOrdersToAccount } from "@/utils/guestOrderLinkage";
 import { linkGuestConversationsToUser } from "@/utils/guestConversationLinkage";
+import { reserveUniqueSlug } from "@/lib/ensureStore";
+import { slugify } from "@/lib/slug";
 
 type AccountType = "customer" | "vendor" | "wholesaler" | "gig_worker";
 type GigRole = "runner" | "city_rider" | "hive_node";
@@ -148,6 +150,33 @@ const Signup = () => {
       if (profileErr) {
         console.warn("Profile creation error:", profileErr.message);
         // Don't block signup on profile error - user is created, can fix profile later
+      }
+
+      // Auto-create store for vendor accounts
+      if (role === "vendor" && authData.user) {
+        try {
+          const baseSlug = slugify(fullName) || "store";
+          const uniqueSlug = await reserveUniqueSlug(baseSlug);
+
+          const { error: storeError } = await supabase
+            .from("sme_stores")
+            .insert({
+              owner_user_id: authData.user.id,
+              brand_name: fullName + "'s Store",
+              business_type: businessType,
+              store_slug: uniqueSlug,
+            })
+            .select("id")
+            .single();
+
+          if (storeError) {
+            console.warn("[Signup] Store creation failed:", storeError.message);
+          } else {
+            console.log("[Signup] Store created for vendor:", authData.user.id);
+          }
+        } catch (err) {
+          console.warn("[Signup] Store creation exception:", err);
+        }
       }
 
       // Now attempt sign-in - this may be auto, or require email confirmation

@@ -1,15 +1,19 @@
 import { useState } from "react";
-import { Menu, X, Info, Phone, Store, ChevronRight, UserPlus, LogIn, LogOut } from "lucide-react";
+import { Menu, X, Info, Phone, Store, ChevronRight, UserPlus, LogIn, LogOut, ShoppingCart } from "lucide-react";
 import { useNavigate } from "react-router-dom";
 import { motion, AnimatePresence } from "framer-motion";
 import hiveLogo from "@/assets/hive-logo.jpeg";
 import { useAuth } from "@/hooks/useAuth";
+import { useUnifiedCart } from "@/hooks/useUnifiedCart";
+import CartDrawer from "@/components/CartDrawer";
 
 const Header = () => {
   const [open, setOpen] = useState(false);
+  const [cartOpen, setCartOpen] = useState(false);
   const [isLoading, setIsLoading] = useState(false);
   const navigate = useNavigate();
   const { user, profile, signOut } = useAuth();
+  const { itemCount } = useUnifiedCart();
 
   const navItems = [
     { label: "About", icon: Info, desc: "Learn about The Hive", path: "/" },
@@ -44,13 +48,27 @@ const Header = () => {
           <img src={hiveLogo} alt="The Hive" className="w-8 h-8 rounded-full object-cover border border-primary/30" />
           <h1 className="text-primary text-lg md:text-xl font-display font-black tracking-wider">THE HIVE</h1>
         </div>
-        <button 
+        <div className="flex items-center gap-1">
+          <button
+            onClick={() => setCartOpen(true)}
+            className="relative text-foreground p-2 rounded-lg hover:bg-secondary transition-colors"
+            aria-label="Open cart"
+          >
+            <ShoppingCart size={22} />
+            {itemCount > 0 && (
+              <span className="absolute -top-1 -right-1 min-w-[18px] h-[18px] px-1 rounded-full bg-primary text-primary-foreground text-[10px] font-bold flex items-center justify-center">
+                {itemCount > 99 ? "99+" : itemCount}
+              </span>
+            )}
+          </button>
+          <button 
           onClick={() => setOpen(!open)} 
           className="text-foreground p-2 rounded-lg hover:bg-secondary transition-colors" 
           aria-label="Toggle menu"
         >
           <Menu size={22} />
         </button>
+        </div>
       </header>
 
       {/* Floating Dropdown Menu (for mobile and tablet) */}
@@ -218,6 +236,11 @@ const Header = () => {
           </div>
         </motion.nav>
       )}
+    {/* Unified Cart Drawer */}
+      <CartDrawer
+        open={cartOpen}
+        onOpenChange={setCartOpen}
+      />
     </>
   );
 };

@@ -7,6 +7,8 @@ import StoreInfoSection from './StoreInfoSection';
 import ProductCard from './ProductCard';
 import { ReviewsSection } from './StorefrontSections';
 import { generateVariants } from '@/lib/variantGenerator';
+import { useUnifiedCart } from '@/hooks/useUnifiedCart';
+import CartDrawer from '@/components/CartDrawer';
 import {
   BrandColors,
   BackgroundBanner,
@@ -35,6 +37,8 @@ export interface StorefrontPreviewLiveEditorialProps {
   showDealsSection?: boolean;
 }
 
+type Prettify<T> = { [K in keyof T]: T[K] } & {};
+
 interface ProductVariant {
   id: string;
   title: string;
@@ -44,6 +48,14 @@ interface ProductVariant {
   valueProposition: string;
   tag?: "Best Value" | "Most Popular" | "Premium" | "Starter";
   features: string[];
+}
+
+interface ProductCardAddToCartPayload {
+  id: number;
+  product_name: string;
+  price: number;
+  image_url?: string | null;
+  variant?: ProductVariant | null;
 }
 
 type SortOption = "newest" | "popular" | "price-low" | "price-high";
@@ -77,6 +89,8 @@ const StorefrontPreviewLiveEditorial = ({
   const [filter, setFilter] = useState<"all" | "products" | "services">("all");
   const [sortBy, setSortBy] = useState<SortOption>("newest");
   const [showFilters, setShowFilters] = useState(false);
+  const [cartOpen, setCartOpen] = useState(false);
+  const { addItem } = useUnifiedCart();
 
   // Generate CSS variables from brand colors
   const cssVars = useMemo(() => generateCSSVariables(brandColors || { primary: '#B37C1C', secondary: '#D4A574', accent: '#FFFBF2' }), [brandColors]);
@@ -164,6 +178,21 @@ const StorefrontPreviewLiveEditorial = ({
 
   const scrollToProducts = () => {
     document.querySelector('[data-section=filter-products]')?.scrollIntoView({ behavior: 'smooth' });
+  };
+
+  const handleAddToCart = (item: ProductCardAddToCartPayload) => {
+    addItem({
+      offer_id: Number(item.id),
+      item_name: item.product_name || "Item",
+      unit_price: Number(item.price) || 0,
+      image_url: item.image_url || null,
+      quantity: 1,
+      item_type: item.item_type || "physical",
+      store_id: storeId,
+      store_name: storeName || "The Hive Store",
+      sme_id: storeId,
+    });
+    setCartOpen(true);
   };
 
   // Force re-render when key props change
@@ -330,8 +359,7 @@ const StorefrontPreviewLiveEditorial = ({
                       allVariants={variant.baseProductVariants as any}
                       isFeatured={isFeatured}
                       storeWhatsapp={whatsappNumber || null}
-                      onBuyNow={() => {}}
-                      onAddToCart={() => {}}
+                      onAddToCart={handleAddToCart}
                     />
                   );
                 })}
@@ -355,6 +383,8 @@ const StorefrontPreviewLiveEditorial = ({
 
       {/* Footer spacing */}
       <div className="h-12" />
+
+      <CartDrawer open={cartOpen} onOpenChange={setCartOpen} />
     </div>
   );
 };

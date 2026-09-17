@@ -7,7 +7,7 @@ interface SubcategorySectionProps {
   title: string;
   description?: string;
   items: FeaturedItem[];
-  onBuyNow: (item: FeaturedItem) => void;
+  onAddToCart: (item: FeaturedItem) => void;
   theme: CategoryTheme;
   index?: number;
 }
@@ -16,7 +16,7 @@ const SubcategorySection = ({
   title,
   description,
   items,
-  onBuyNow,
+  onAddToCart,
   theme,
   index = 0,
 }: SubcategorySectionProps) => {
@@ -62,7 +62,7 @@ const SubcategorySection = ({
             <FeaturedItemCard
               item={item}
               index={i}
-              onBuyNow={onBuyNow}
+              onAddToCart={onAddToCart}
               themeClasses={themeClasses}
               variant="default"
             />

@@ -3,8 +3,9 @@ import { useNavigate } from "react-router-dom";
 import { motion } from "framer-motion";
 import { Package, Search, Shirt, Smartphone, Music, UtensilsCrossed, Sparkles } from "lucide-react";
 import FeaturedItemCard, { type FeaturedItem } from "./FeaturedItemCard";
-import CheckoutDrawer from "./CheckoutDrawer";
+import CartDrawer from "./CartDrawer";
 import { supabase } from "@/integrations/supabase/client";
+import { useUnifiedCart } from "@/hooks/useUnifiedCart";
 
 const categories = [
   { label: "All", icon: Package },
@@ -34,9 +35,9 @@ const mapItem = (item: any): FeaturedItem => ({
 
 const ShoppingGrid = () => {
   const navigate = useNavigate();
+  const { addItem } = useUnifiedCart();
   const [activeCategory, setActiveCategory] = useState("All");
   const [searchQuery, setSearchQuery] = useState("");
-  const [selectedItem, setSelectedItem] = useState<FeaturedItem | null>(null);
   const [drawerOpen, setDrawerOpen] = useState(false);
   const [items, setItems] = useState<FeaturedItem[]>([]);
   const [loading, setLoading] = useState(true);
@@ -70,8 +71,18 @@ const ShoppingGrid = () => {
     return matchesCategory && matchesSearch;
   });
 
-  const handleBuyNow = (item: FeaturedItem) => {
-    setSelectedItem(item);
+  const handleAddToCart = (item: FeaturedItem) => {
+    addItem({
+      offer_id: item.id,
+      item_name: item.item_name,
+      unit_price: item.price,
+      image_url: item.image_url,
+      quantity: 1,
+      item_type: item.item_type,
+      store_id: item.sme_id ?? 0,
+      store_name: item.store_name,
+      sme_id: item.sme_id,
+    });
     setDrawerOpen(true);
   };
 
@@ -118,14 +129,14 @@ const ShoppingGrid = () => {
               key={item.id}
               item={item}
               index={i}
-              onBuyNow={handleBuyNow}
+              onAddToCart={handleAddToCart}
               onVisitStore={(it) => navigate(`/store/${it.sme_id || 1}`)}
             />
           ))}
         </div>
       )}
 
-      <CheckoutDrawer open={drawerOpen} onOpenChange={setDrawerOpen} item={selectedItem} />
+      <CartDrawer open={drawerOpen} onOpenChange={setDrawerOpen} />
     </section>
   );
 };

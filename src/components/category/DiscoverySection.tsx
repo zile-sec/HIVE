@@ -5,14 +5,14 @@ import { CategoryTheme } from "@/lib/categoryThemes";
 
 interface DiscoverySectionProps {
   items: FeaturedItem[];
-  onBuyNow: (item: FeaturedItem) => void;
+  onAddToCart: (item: FeaturedItem) => void;
   theme: CategoryTheme;
   usedItemIds?: Set<number>;
 }
 
 const DiscoverySection = ({
   items,
-  onBuyNow,
+  onAddToCart,
   theme,
   usedItemIds = new Set(),
 }: DiscoverySectionProps) => {
@@ -65,7 +65,7 @@ const DiscoverySection = ({
             key={item.id}
             item={item}
             index={i}
-            onBuyNow={onBuyNow}
+            onAddToCart={onAddToCart}
             themeClasses={themeClasses}
             variant="default"
           />

@@ -3,10 +3,10 @@ import FeaturedItemCard, { FeaturedItem } from "@/components/FeaturedItemCard";
 
 interface Props {
   items: FeaturedItem[];
-  onBuyNow: (item: FeaturedItem) => void;
+  onAddToCart: (item: FeaturedItem) => void;
 }
 
-const FashionMasonry = ({ items, onBuyNow }: Props) => {
+const FashionMasonry = ({ items, onAddToCart }: Props) => {
   const trendingItems = items.slice(0, 4);
   if (trendingItems.length === 0) return null;
 
@@ -30,7 +30,7 @@ const FashionMasonry = ({ items, onBuyNow }: Props) => {
             <FeaturedItemCard
               item={item}
               index={i}
-              onBuyNow={onBuyNow}
+              onAddToCart={onAddToCart}
               variant="trending"
               themeClasses={{ btnBg: "bg-slate-800", btnHover: "hover:bg-slate-900", btnText: "text-white" }}
             />

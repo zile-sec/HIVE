@@ -2,7 +2,7 @@ import { useState, useEffect, useMemo } from "react";
 import { useParams, useNavigate } from "react-router-dom";
 import { motion } from "framer-motion";
 import FeaturedItemCard, { FeaturedItem } from "@/components/FeaturedItemCard";
-import CheckoutDrawer from "@/components/CheckoutDrawer";
+import CartDrawer from "@/components/CartDrawer";
 import ThemedHoneycombBackground from "@/components/ThemedHoneycombBackground";
 import CategoryHero from "@/components/category/CategoryHero";
 import CategorySearch from "@/components/category/CategorySearch";
@@ -13,6 +13,7 @@ import CategoryFooter from "@/components/category/CategoryFooter";
 import { categoryThemes } from "@/lib/categoryThemes";
 import { subcategoryDefinitions } from "@/lib/categorySubcategories";
 import { supabase } from "@/integrations/supabase/client";
+import { useUnifiedCart } from "@/hooks/useUnifiedCart";
 
 
 const CategoryPage = () => {
@@ -21,12 +22,12 @@ const CategoryPage = () => {
   const key = (name || "").toLowerCase();
   const theme = categoryThemes[key];
   const subcategories = subcategoryDefinitions[key] || [];
+  const { addItem } = useUnifiedCart();
 
   const [items, setItems] = useState<FeaturedItem[]>([]);
   const [vendors, setVendors] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
   const [searchQuery, setSearchQuery] = useState("");
-  const [selectedItem, setSelectedItem] = useState<FeaturedItem | null>(null);
   const [drawerOpen, setDrawerOpen] = useState(false);
 
   useEffect(() => {
@@ -136,8 +137,18 @@ const CategoryPage = () => {
     return searchFiltered.filter((item) => subcat.filterFn(item)).slice(0, 8);
   };
 
-  const handleBuyNow = (item: FeaturedItem) => {
-    setSelectedItem(item);
+  const handleAddToCart = (item: FeaturedItem) => {
+    addItem({
+      offer_id: item.id,
+      item_name: item.item_name,
+      unit_price: item.price,
+      image_url: item.image_url,
+      quantity: 1,
+      item_type: item.item_type,
+      store_id: item.sme_id ?? 0,
+      store_name: item.store_name,
+      sme_id: item.sme_id,
+    });
     setDrawerOpen(true);
   };
 
@@ -218,7 +229,7 @@ const CategoryPage = () => {
                     key={item.id}
                     item={item}
                     index={i}
-                    onBuyNow={handleBuyNow}
+                    onAddToCart={handleAddToCart}
                     themeClasses={themeClasses}
                   />
                 ))}
@@ -236,7 +247,7 @@ const CategoryPage = () => {
                   title={subcat.title}
                   description={subcat.description}
                   items={subcatItems}
-                  onBuyNow={handleBuyNow}
+                  onAddToCart={handleAddToCart}
                   theme={theme}
                   index={idx}
                 />
@@ -247,7 +258,7 @@ const CategoryPage = () => {
           {!searchQuery && (
             <DiscoverySection
               items={searchFiltered}
-              onBuyNow={handleBuyNow}
+              onAddToCart={handleAddToCart}
               theme={theme}
               usedItemIds={
                 new Set(
@@ -272,7 +283,7 @@ const CategoryPage = () => {
       {/* FOOTER */}
       <CategoryFooter theme={theme} />
 
-      <CheckoutDrawer open={drawerOpen} onOpenChange={setDrawerOpen} item={selectedItem} />
+      <CartDrawer open={drawerOpen} onOpenChange={setDrawerOpen} />
     </div>
   );
 };

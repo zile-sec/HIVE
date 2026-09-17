@@ -24,9 +24,11 @@ ALTER TABLE public.sme_stores ENABLE ROW LEVEL SECURITY;
 DROP POLICY IF EXISTS "Store owners manage their stores" ON public.sme_stores;
 DROP POLICY IF EXISTS "Public can view published stores" ON public.sme_stores;
 DROP POLICY IF EXISTS "sme_stores_select_public" ON public.sme_stores;
+DROP POLICY IF EXISTS "sme_stores_select_own" ON public.sme_stores;
 DROP POLICY IF EXISTS "sme_stores_insert_own" ON public.sme_stores;
 DROP POLICY IF EXISTS "sme_stores_update_own" ON public.sme_stores;
 DROP POLICY IF EXISTS "sme_stores_delete_own" ON public.sme_stores;
+DROP POLICY IF EXISTS "sme_stores_service_role_all" ON public.sme_stores;
 
 -- Step 3: Create clean, correct policies
 

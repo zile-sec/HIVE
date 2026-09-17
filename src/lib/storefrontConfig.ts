@@ -133,6 +133,7 @@ export async function fetchStorefrontConfig(storeId: number): Promise<Storefront
     .from('sme_stores')
     .select('storefront_config, business_type')
     .eq('id', storeId)
+    .eq('is_published', true)
     .maybeSingle();
 
   if (error || !data) return null;

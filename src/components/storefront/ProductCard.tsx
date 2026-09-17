@@ -43,7 +43,6 @@ interface ProductCardProps {
   rating?: number | null;
   review_count?: number | null;
   isService?: boolean;
-  onBuyNow?: (item: any) => void;
   onAddToCart?: (item: any) => void;
   disabled?: boolean;
   disabledReason?: string;
@@ -88,7 +87,7 @@ const ProductCard = ({
   rating = 0,
   review_count = 0,
   isService = item_type === "service",
-  onBuyNow,
+  onAddToCart,
   disabled = false,
   disabledReason = "Unavailable",
   variant,
@@ -136,8 +135,8 @@ const ProductCard = ({
     }
   };
 
-  const handleBuyNow = () => {
-    onBuyNow?.({
+  const handleAddToCart = () => {
+    onAddToCart?.({
       id,
       product_name: displayTitle,
       price: displayPrice,
@@ -258,17 +257,17 @@ const ProductCard = ({
 
           <div className="flex flex-col gap-2">
             <button
-              onClick={handleBuyNow}
+              onClick={handleAddToCart}
               disabled={disabled}
               className={`w-full flex items-center justify-center gap-1.5 text-xs py-2.5 px-3 rounded-lg font-bold transition-all ${
                 disabled
                   ? "bg-muted text-muted-foreground cursor-not-allowed"
-                  : "bg-[var(--brand-primary)] text-white shadow-lg hover:shadow-xl hover:scale-[1.02]"
+                  : "bg-[var(--brand-primary)] text-white shadow-lg hover:shadow-xl hover:scale-[1.02] active:scale-[0.98]"
               }`}
               style={{ background: disabled ? undefined : 'var(--brand-primary)' }}
             >
               <ShoppingCart size={14} />
-              {isService ? "BOOK ORDER" : "BUY NOW"}
+              Add to Cart
             </button>
 
             <div className="grid grid-cols-2 gap-2">
@@ -424,14 +423,14 @@ const ProductCard = ({
                 <div className="space-y-2.5">
                   <button
                     onClick={() => {
-                      handleBuyNow();
+                      handleAddToCart();
                       setShowDetailsModal(false);
                     }}
                     disabled={disabled}
                     className="w-full py-3.5 rounded-xl font-bold text-base bg-primary text-primary-foreground hover:bg-primary/90 transition-all shadow-md hover:shadow-lg disabled:opacity-50 disabled:cursor-not-allowed flex items-center justify-center gap-2"
                   >
                     <ShoppingCart size={18} />
-                    {isService ? "BOOK ORDER" : "BUY NOW"}
+                    Add to Cart
                   </button>
                   {storeWhatsapp && (
                     <button
