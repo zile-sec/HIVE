@@ -1,7 +1,6 @@
 import { supabase } from "@/integrations/supabase/client";
 
-const MAPBOX_TOKEN = import.meta.env.VITE_MAPBOX_TOKEN || 
-  'VITE_MAPBOX_TOKEN_REMOVED';
+const MAPBOX_TOKEN = import.meta.env.VITE_MAPBOX_TOKEN;
 
 const MAPBOX_GEOCODING_API = 'https://api.mapbox.com/geocoding/v5/mapbox.places';
 

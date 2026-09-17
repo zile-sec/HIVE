@@ -1,4 +1,4 @@
-const MAPBOX_TOKEN = 'VITE_MAPBOX_TOKEN_REMOVED';
+const MAPBOX_TOKEN = import.meta.env.VITE_MAPBOX_TOKEN;
 const MAPBOX_DIRECTIONS_API = 'https://api.mapbox.com/directions/v5/mapbox/driving';
 
 export interface Leg {

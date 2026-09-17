@@ -25,7 +25,7 @@ interface MapboxMapComponentProps {
   disableControls?: boolean;
 }
 
-const MAPBOX_TOKEN = 'VITE_MAPBOX_TOKEN_REMOVED';
+const MAPBOX_TOKEN = import.meta.env.VITE_MAPBOX_TOKEN;
 mapboxgl.accessToken = MAPBOX_TOKEN;
 
 const MapboxMapComponentImpl = forwardRef<MapRef, MapboxMapComponentProps>(({
