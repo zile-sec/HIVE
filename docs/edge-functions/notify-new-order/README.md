@@ -31,10 +31,24 @@ In the function's settings:
   | Name                       | Value                                          |
   |----------------------------|------------------------------------------------|
   | `RESEND_API_KEY`           | Your Resend API key (https://resend.com)       |
-  | `ORDER_WEBHOOK_SECRET`     | Any long random string                         |
+  | `ORDER_WEBHOOK_SECRET`     | Long random string generated locally (below)   |
   | `ORDER_EMAIL_FROM`         | e.g. `Hive Orders <orders@yourdomain.com>`     |
 
+Generate `ORDER_WEBHOOK_SECRET` locally (do not commit it):
+
+```bash
+openssl rand -hex 32
+```
+
+Set it as an Edge Function secret either in the dashboard (Edge Functions →
+`notify-new-order` → Secrets) or with the CLI after linking the project:
+
+```bash
+supabase secrets set ORDER_WEBHOOK_SECRET=<the-generated-value>
+```
+
 `SUPABASE_URL` and `SUPABASE_SERVICE_ROLE_KEY` are injected automatically.
+Do not put the service role key in webhook headers.
 
 ## 3 · Wire up the database webhook
 
@@ -49,9 +63,15 @@ Supabase → Database → Webhooks → **Create a new hook**:
 - **HTTP Headers**:
   ```
   Content-Type: application/json
-  Authorization: Bearer <YOUR_SUPABASE_SERVICE_ROLE_KEY>
   x-webhook-secret: <same value as ORDER_WEBHOOK_SECRET above>
   ```
+
+Order of operations matters because the function now fails closed:
+
+1. Generate the secret and set `ORDER_WEBHOOK_SECRET` on the function.
+2. Update the webhook header `x-webhook-secret` to the same value.
+3. Deploy the updated `notify-new-order` function.
+4. Place a test order and confirm the notification/email arrive.
 
 Save. The next order placed via the storefront should:
 

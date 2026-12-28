@@ -11,7 +11,10 @@
 // ----------
 // 1. In your Supabase project, create a new Edge Function named
 //    `notify-new-order` and paste the contents of this file into index.ts.
-// 2. Add the secret RESEND_API_KEY to the function's environment.
+// 2. Add the secrets RESEND_API_KEY and ORDER_WEBHOOK_SECRET to the function's
+//    environment. Generate ORDER_WEBHOOK_SECRET locally with:
+//      openssl rand -hex 32
+//    Do not commit it. Keep the same value in the webhook header below.
 // 3. Run the SQL in docs/migrations/2026-04-18_order_notifications.sql to
 //    create the `sme_notifications` table + the `notify_new_order` webhook.
 // 4. In Supabase → Database → Webhooks, create a webhook:
@@ -23,9 +26,9 @@
 //      • URL:    https://<your-project-ref>.supabase.co/functions/v1/notify-new-order
 //      • HTTP Headers:
 //          Content-Type: application/json
-//          Authorization: Bearer <YOUR_SUPABASE_SERVICE_ROLE_KEY>
-//          x-webhook-secret: <a long random string you also store as the
-//                             ORDER_WEBHOOK_SECRET function secret>
+//          x-webhook-secret: <same value as ORDER_WEBHOOK_SECRET above>
+//    Do not send the service role key in the webhook header. The function
+//    reads SUPABASE_SERVICE_ROLE_KEY from its own environment.
 // 5. Set verify_jwt = false on this function so the webhook can call it
 //    (it's authenticated by the shared header secret instead).
 // =============================================================================
@@ -45,7 +48,7 @@ interface OrderRow {
   offer_id?: number | null;
   item_type?: string | null;
   quantity?: number | null;
-  total_amount?: number | null;
+  grand_total?: number | null;
   customer_name?: string | null;
   customer_phone?: string | null;
   delivery_address?: string | null;
@@ -59,10 +62,18 @@ interface OrderRow {
 Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response(null, { headers: corsHeaders });
 
-  // Shared-secret guard so randoms can't post fake orders here
+  if (req.method !== "POST") {
+    return new Response(JSON.stringify({ error: "method not allowed" }), {
+      status: 405,
+      headers: { ...corsHeaders, "Content-Type": "application/json" },
+    });
+  }
+
+  // Shared-secret guard so randoms can't post fake orders here.
+  // Fail closed: if the function secret is missing, reject all calls.
   const expected = Deno.env.get("ORDER_WEBHOOK_SECRET");
   const got = req.headers.get("x-webhook-secret");
-  if (expected && got !== expected) {
+  if (!expected || !got || got !== expected) {
     return new Response(JSON.stringify({ error: "unauthorized" }), {
       status: 401,
       headers: { ...corsHeaders, "Content-Type": "application/json" },
@@ -117,7 +128,7 @@ Deno.serve(async (req) => {
     store_id: order.store_id ?? null,
     order_id: order.id,
     title: order.item_type === "service" ? "New booking received" : "New order received",
-    body: `ZMW ${Number(order.total_amount ?? 0).toFixed(2)} from ${order.customer_name ?? "a customer"}`,
+    body: `ZMW ${Number(order.grand_total ?? 0).toFixed(2)} from ${order.customer_name ?? "a customer"}`,
     metadata: order as any,
   });
 
@@ -141,7 +152,7 @@ Deno.serve(async (req) => {
             <p style="margin:0 0 16px">You just received a new ${isService ? "booking" : "order"} on The Hive.</p>
             <table style="width:100%;border-collapse:collapse;font-size:14px">
               <tr><td style="padding:6px 0;color:#7a6f55">Order ID</td><td style="padding:6px 0;text-align:right"><b>#${order.id}</b></td></tr>
-              <tr><td style="padding:6px 0;color:#7a6f55">Total</td><td style="padding:6px 0;text-align:right"><b style="color:#B37C1C">ZMW ${Number(order.total_amount ?? 0).toFixed(2)}</b></td></tr>
+              <tr><td style="padding:6px 0;color:#7a6f55">Total</td><td style="padding:6px 0;text-align:right"><b style="color:#B37C1C">ZMW ${Number(order.grand_total ?? 0).toFixed(2)}</b></td></tr>
               <tr><td style="padding:6px 0;color:#7a6f55">Quantity</td><td style="padding:6px 0;text-align:right">${order.quantity ?? 1}</td></tr>
               <tr><td style="padding:6px 0;color:#7a6f55">Customer</td><td style="padding:6px 0;text-align:right">${order.customer_name ?? "—"}</td></tr>
               <tr><td style="padding:6px 0;color:#7a6f55">Phone</td><td style="padding:6px 0;text-align:right">${order.customer_phone ?? "—"}</td></tr>
@@ -164,7 +175,7 @@ Deno.serve(async (req) => {
         body: JSON.stringify({
           from: fromAddress,
           to: ownerEmail,
-          subject: `🐝 New ${isService ? "booking" : "order"} #${order.id} — ZMW ${Number(order.total_amount ?? 0).toFixed(2)}`,
+          subject: `🐝 New ${isService ? "booking" : "order"} #${order.id} — ZMW ${Number(order.grand_total ?? 0).toFixed(2)}`,
           html,
         }),
       });
