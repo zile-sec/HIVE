@@ -272,9 +272,7 @@ export interface SendConversationMessageResult {
   error?: string;
 }
 
-export interface CleanupExpiredMessagesParams {
-  // No parameters
-}
+export type CleanupExpiredMessagesParams = Record<string, never>;
 
 export interface MarkMessagesAsReadParams {
   p_message_ids: string[];
