@@ -12,7 +12,7 @@ interface Order {
   id: number;
   item_id: number;
   sme_id: number;
-  total_price: number;
+  grand_total: number;
   status: string;
   otp_code: string;
   created_at: string;
@@ -48,14 +48,14 @@ const MyOrders = () => {
     setLoading(true);
     setError(null);
     try {
-      let mergedOrders: any[] = [];
+      const mergedOrders: any[] = [];
 
       // 1. Fetch authenticated orders if the user is logged in
       if (user?.id) {
         const { data: authOrders, error: authError } = await supabase
           .from('orders')
-          .select('id, item_id, sme_id, total_price, status, otp_code, tracking_token, created_at, buyer_id, customer_actor_id, conversation_id, rider_actor_id, hive_catalogue!orders_item_id_fkey(product_name, image_url), sme_stores!orders_store_id_fkey(brand_name)')
-          .eq('buyer_id', user.id);
+          .select('id, item_id, sme_id, grand_total, status, otp_code, tracking_token, created_at, customer_actor_id, conversation_id, rider_actor_id, hive_catalogue!orders_item_id_fkey(product_name, image_url), sme_stores!orders_store_id_fkey(brand_name)')
+          .eq('customer_actor_id', user.id);
 
         if (authError) throw authError;
         if (authOrders) mergedOrders.push(...authOrders);
@@ -74,7 +74,7 @@ const MyOrders = () => {
       if (guestTokens.length > 0) {
         const { data: guestOrders, error: guestError } = await supabase
           .from('orders')
-          .select('id, item_id, sme_id, total_price, status, otp_code, tracking_token, created_at, buyer_id, customer_actor_id, conversation_id, rider_actor_id, hive_catalogue!orders_item_id_fkey(product_name, image_url), sme_stores!orders_store_id_fkey(brand_name)')
+          .select('id, item_id, sme_id, grand_total, status, otp_code, tracking_token, created_at, customer_actor_id, conversation_id, rider_actor_id, hive_catalogue!orders_item_id_fkey(product_name, image_url), sme_stores!orders_store_id_fkey(brand_name)')
           .in('tracking_token', guestTokens);
 
         if (guestError) throw guestError;
@@ -98,7 +98,7 @@ const MyOrders = () => {
         id: o.id,
         item_id: o.item_id,
         sme_id: o.sme_id,
-        total_price: o.total_price,
+        grand_total: o.grand_total,
         status: o.status,
         otp_code: o.otp_code,
         tracking_token: o.tracking_token,
@@ -108,7 +108,7 @@ const MyOrders = () => {
         product_name: o.hive_catalogue?.product_name || "Unknown Product",
         brand_name: o.sme_stores?.brand_name || "Unknown Vendor",
         image_url: o.hive_catalogue?.image_url || null,
-        is_guest_order: o.buyer_id === null && guestTokens.includes(o.tracking_token),
+        is_guest_order: o.customer_actor_id === null && guestTokens.includes(o.tracking_token),
       }));
 
       // Update state
@@ -502,7 +502,7 @@ const OrderCard = ({
         <div className="flex-1">
           <p className="font-bold text-[#0F1A35] line-clamp-2">{order.product_name}</p>
           <p className="text-2xl font-bold bg-gradient-to-r from-[#B37C1C] to-[#D4AF37] bg-clip-text text-transparent mt-2">
-            ZMW {order.total_price.toLocaleString()}
+            ZMW {order.grand_total.toLocaleString()}
           </p>
         </div>
       </div>

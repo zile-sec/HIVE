@@ -122,7 +122,7 @@ const Signup = () => {
       }
 
       // Create profile BEFORE attempting sign-in
-      let profilePayload: any = {
+      const profilePayload: any = {
         user_id: authData.user.id,
         full_name: fullName,
         phone: phone,

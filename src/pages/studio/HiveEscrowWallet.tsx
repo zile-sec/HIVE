@@ -12,7 +12,7 @@ interface WalletTransaction {
   amount: number;
   transaction_type: string;
   created_at: string;
-  orders?: { id: number; total_amount: number; status: string }[];
+  orders?: { id: number; grand_total: number; status: string }[];
 }
 
 interface WalletData {
@@ -51,7 +51,7 @@ const HiveEscrowWallet = () => {
 
           const { data: txnData, error: txnError } = await supabase
             .from("wallet_transactions")
-            .select("id, wallet_id, amount, transaction_type, created_at, orders(id, total_amount, status)")
+            .select("id, wallet_id, amount, transaction_type, created_at, orders(id, grand_total, status)")
             .eq("wallet_id", data.id)
             .order("created_at", { ascending: false })
             .limit(50);
@@ -105,7 +105,7 @@ const HiveEscrowWallet = () => {
 
       const { data: txnData } = await supabase
         .from("wallet_transactions")
-        .select("id, wallet_id, amount, transaction_type, created_at, orders(id, total_amount, status)")
+        .select("id, wallet_id, amount, transaction_type, created_at, orders(id, grand_total, status)")
         .eq("wallet_id", walletData.id)
         .order("created_at", { ascending: false })
         .limit(50);

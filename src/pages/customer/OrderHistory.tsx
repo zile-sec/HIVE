@@ -6,7 +6,7 @@ import { useAuth } from "@/hooks/useAuth";
 
 interface OrderRow {
   id: number;
-  total_price: number | null;
+  grand_total: number | null;
   status: string | null;
   created_at: string;
   hive_catalogue: { product_name: string | null } | null;
@@ -57,16 +57,15 @@ const OrderHistory = () => {
         }
       }
 
-      // Query: orders where buyer_id matches OR customer_actor_id matches
+      // Query: orders where customer_actor_id matches
       let query = supabase
         .from("orders")
-        .select("id, total_price, status, created_at, item_id, hive_catalogue!orders_item_id_fkey(product_name)");
+        .select("id, grand_total, status, created_at, item_id, hive_catalogue!orders_item_id_fkey(product_name)");
 
-      // Add OR condition if we found a customer actor ID
       if (customerActorId) {
-        query = query.or(`buyer_id.eq.${user.id},customer_actor_id.eq.${customerActorId}`);
+        query = query.eq("customer_actor_id", customerActorId);
       } else {
-        query = query.eq("buyer_id", user.id);
+        query = query.eq("customer_actor_id", user.id);
       }
 
       const { data } = await query.order("created_at", { ascending: false }).limit(50);
@@ -78,7 +77,7 @@ const OrderHistory = () => {
   }, [user]);
 
   const delivered = orders.filter(o => o.status === "delivered").length;
-  const totalSpent = orders.filter(o => o.status !== "cancelled").reduce((s, o) => s + (o.total_price || 0), 0);
+  const totalSpent = orders.filter(o => o.status !== "cancelled").reduce((s, o) => s + (o.grand_total || 0), 0);
 
   return (
     <div className="max-w-5xl mx-auto">
@@ -133,7 +132,7 @@ const OrderHistory = () => {
                   <p className="text-xs text-muted-foreground">HV-{String(order.id).padStart(6, "0")}</p>
                 </div>
                 <div className="text-right">
-                  <p className="text-sm font-bold text-primary">ZMW {order.total_price || 0}</p>
+                  <p className="text-sm font-bold text-primary">ZMW {order.grand_total || 0}</p>
                   <p className="text-[10px] text-muted-foreground">{new Date(order.created_at).toLocaleDateString("en-ZM", { month: "short", day: "numeric", year: "numeric" })}</p>
                 </div>
               </motion.div>

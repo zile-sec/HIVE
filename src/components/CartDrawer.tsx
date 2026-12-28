@@ -11,7 +11,7 @@ import { useNavigate } from "react-router-dom";
 import { supabase, type SupabaseClient } from "@/integrations/supabase/client";
 import { useAuth } from "@/hooks/useAuth";
 import { toast } from "sonner";
-import { cleanZambianPhone, generateOtpCode } from "@/lib/whatsapp";
+import { cleanZambianPhone } from "@/lib/whatsapp";
 import { useUnifiedCart, type UnifiedCartLine, type GroupedCart } from "@/hooks/useUnifiedCart";
 import { logCheckoutError, getUserFriendlyErrorMessage } from "@/utils/errorUtils";
 import AuthGateModal from "./modals/AuthGateModal";
@@ -245,8 +245,6 @@ const CartDrawer = ({ open, onOpenChange }: CartDrawerProps) => {
       setGrandTotal(total);
       setState("submitting");
 
-      const otp = generateOtpCode();
-
       // STEP 5: Call multi-store order RPC with resolved actor and geocoded coordinates
       const { data, error } = await supabase.rpc("secure_place_multi_store_order", {
         p_customer_actor_id: customerActorId,
@@ -279,7 +277,7 @@ const CartDrawer = ({ open, onOpenChange }: CartDrawerProps) => {
       }
 
       // Success!
-      const { order_id, tracking_token, otp_code } = result;
+      const { order_id, tracking_token, otp_code, grand_total } = result;
 
       // Save guest tracking token
       if (!user?.id && tracking_token) {

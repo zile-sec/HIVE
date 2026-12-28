@@ -79,16 +79,14 @@ export const useHighAccuracyLocation = (
   const JUMP_TIME_THRESHOLD_MS = 3000;
   const SUPABASE_UPDATE_INTERVAL = 5000;
 
-  if (process.env.NODE_ENV === "development") {
-    useEffect(() => {
-      if (import.meta.env.DEV) console.log("[useHighAccuracyLocation] State:", {
-        hasPermission,
-        permissionError,
-        isOnline,
-        locationStatus,
-      });
-    }, [hasPermission, permissionError, isOnline, locationStatus]);
-  }
+  useEffect(() => {
+    if (import.meta.env.DEV) console.log("[useHighAccuracyLocation] State:", {
+      hasPermission,
+      permissionError,
+      isOnline,
+      locationStatus,
+    });
+  }, [hasPermission, permissionError, isOnline, locationStatus]);
 
   const throttledSupabaseUpdate = useCallback(async () => {
     const now = Date.now();

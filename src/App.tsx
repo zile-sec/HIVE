@@ -106,7 +106,7 @@ const AppContent = () => {
         <Route path="/admin/commissions" element={<ProtectedRoute allowedRoles={['admin']}><CommissionDashboard /></ProtectedRoute>} />
 
         {/* Order Tracking */}
-        <Route path="/track/:order_id" element={<OrderTracking />} />
+        <Route path="/track/:order_id" element={<ProtectedRoute allowGuestTokens><OrderTracking /></ProtectedRoute>} />
 
         <Route path="*" element={<NotFound />} />
       </Routes>

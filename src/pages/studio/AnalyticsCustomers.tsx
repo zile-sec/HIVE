@@ -25,15 +25,15 @@ const AnalyticsCustomers = () => {
       if (!sid) { setLoading(false); return; }
 
       // Fetch orders for this store
-      const { data: orders } = await supabase.from("orders").select("id, total_price, buyer_id, status").eq("sme_id", sid);
+      const { data: orders } = await supabase.from("orders").select("id, grand_total, customer_actor_id, status").eq("sme_id", sid);
       const orderList = orders || [];
       setTotalOrders(orderList.length);
-      setTotalRevenue(orderList.reduce((s, o) => s + (o.total_price || 0), 0));
+      setTotalRevenue(orderList.reduce((s, o) => s + (o.grand_total || 0), 0));
 
-      // Unique & repeat customers
+      // Unique & repeat customers (using customer_actor_id)
       const buyerMap = new Map<string, number>();
       orderList.forEach(o => {
-        if (o.buyer_id) buyerMap.set(o.buyer_id, (buyerMap.get(o.buyer_id) || 0) + 1);
+        if (o.customer_actor_id) buyerMap.set(o.customer_actor_id, (buyerMap.get(o.customer_actor_id) || 0) + 1);
       });
       setUniqueCustomers(buyerMap.size);
       setRepeatCustomers([...buyerMap.values()].filter(c => c > 1).length);

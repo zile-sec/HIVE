@@ -10,7 +10,7 @@ export async function linkGuestConversationsToUser(userId: string): Promise<void
   try {
     // Inspect browser cache for guest receipt data - handle both old and new formats
     const stored = localStorage.getItem("hive_guest_active_cart");
-    let guestCartData: any = stored ? JSON.parse(stored) : null;
+    const guestCartData: any = stored ? JSON.parse(stored) : null;
 
     if (!guestCartData) {
       if (import.meta.env.DEV) console.log("[linkGuestConversationsToUser] No guest cart data found");

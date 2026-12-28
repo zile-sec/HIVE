@@ -94,7 +94,9 @@ export const useGlobalMessageListener = () => {
                       "data:audio/wav;base64,UklGRnoGAABXQVZFZm10IBAAAAABAAEAQB8AAAB9AAACABAAZGF0YQoGAACBhYqFbF1fdJivrJBhNjVgodDbq2EcBg=="
                     );
                     audio.play().catch(() => {});
-                  } catch {}
+                  } catch (error) {
+                    console.warn("[useGlobalMessageListener] Audio playback failed:", error);
+                  }
 
                   toast.info("📦 New Hive Order Booked! Prepare item for fulfillment.", {
                     duration: 6000,

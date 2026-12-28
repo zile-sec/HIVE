@@ -26,8 +26,8 @@ export async function testGuestLedgerQuery(trackingToken: string) {
     const { data, error, status, statusText } = await supabase
       .from("orders")
       .select(
-        `id, tracking_token, customer_phone, customer_name, total_price,
-         total_amount, otp_code, status, item_type, delivery_address,
+        `id, tracking_token, customer_phone, customer_name, grand_total,
+         otp_code, status, item_type, delivery_address,
          scheduled_date, created_at, item_id, sme_id`
       )
       .eq("tracking_token", trackingToken)

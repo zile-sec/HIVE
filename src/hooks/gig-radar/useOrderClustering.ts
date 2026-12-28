@@ -19,7 +19,7 @@ export function useOrderClustering() {
           `
           id,
           sme_id,
-          total_price,
+          grand_total,
           status,
           item_type
         `
@@ -27,38 +27,23 @@ export function useOrderClustering() {
         .eq("status", "processing")
         .in("item_type", ["product", "physical"]);
 
-      // Fallback: Use dummy orders for clustering testing if no real orders exist
-      let ordersToProcess = orders || [];
-      if (!ordersToProcess || ordersToProcess.length === 0) {
-        ordersToProcess = [
-          { id: 1001, sme_id: 1, total_price: 150, status: "processing" },
-          { id: 1002, sme_id: 1, total_price: 200, status: "processing" },
-          { id: 1003, sme_id: 2, total_price: 300, status: "processing" },
-          { id: 1004, sme_id: 2, total_price: 250, status: "processing" },
-          { id: 1005, sme_id: 3, total_price: 180, status: "processing" },
-          { id: 1006, sme_id: 3, total_price: 220, status: "processing" },
-        ];
-        if (import.meta.env.DEV) console.log("[useOrderClustering] Using dummy orders for testing");
-      }
-
       if (ordersError) {
         const errorMessage = ordersError instanceof Error ? ordersError.message : JSON.stringify(ordersError);
         console.error("[useOrderClustering] Orders fetch error:", errorMessage);
-        // On error, also use dummy data
-        if (!ordersToProcess || ordersToProcess.length === 0) {
-          ordersToProcess = [
-            { id: 1001, sme_id: 1, total_price: 150, status: "processing" },
-            { id: 1002, sme_id: 1, total_price: 200, status: "processing" },
-            { id: 1003, sme_id: 2, total_price: 300, status: "processing" },
-            { id: 1004, sme_id: 2, total_price: 250, status: "processing" },
-            { id: 1005, sme_id: 3, total_price: 180, status: "processing" },
-            { id: 1006, sme_id: 3, total_price: 220, status: "processing" },
-          ];
-          if (import.meta.env.DEV) console.log("[useOrderClustering] Using dummy orders due to query error");
-        }
+        setError(errorMessage);
+        toast.error(`Failed to load orders: ${errorMessage}`);
+        setBatches([]);
+        return;
       }
 
-      if (import.meta.env.DEV) console.log(`[useOrderClustering] Found ${ordersToProcess.length} processing orders`);
+      if (!orders || orders.length === 0) {
+        if (import.meta.env.DEV) console.log("[useOrderClustering] No processing orders found");
+        setBatches([]);
+        return;
+      }
+
+      if (import.meta.env.DEV) console.log(`[useOrderClustering] Found ${orders.length} processing orders`);
+      const ordersToProcess = orders;
 
       const smeLocations = new Map<number, LocationData>();
       const deliveryEstimates = new Map<number, LocationData>();

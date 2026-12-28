@@ -36,11 +36,11 @@ const GrowthIncentives = () => {
       // Fetch orders to count sales
       const { data: orders } = await supabase
         .from("orders")
-        .select("id, total_amount, created_at")
+        .select("id, grand_total, created_at")
         .eq("sme_id", currentStore.id);
 
       const totalOrders = orders?.length || 0;
-      const totalSales = orders?.reduce((sum, o) => sum + (o.total_amount || 0), 0) || 0;
+      const totalSales = orders?.reduce((sum, o) => sum + (o.grand_total || 0), 0) || 0;
 
       // For now, estimate: 20% of orders come from Hive Reel links
       const hiveReelLinkSales = Math.floor(totalOrders * 0.2);

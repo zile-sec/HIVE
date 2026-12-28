@@ -18,8 +18,8 @@ export default function SupabaseDiagnostics() {
 
       // Test 1: Client config
       const config = {
-        url: "https://cnaajzmbkisybwnjeiie.supabase.co",
-        keyPresent: true,
+        url: import.meta.env.VITE_SUPABASE_URL ?? "(missing VITE_SUPABASE_URL)",
+        keyPresent: Boolean(import.meta.env.VITE_SUPABASE_ANON_KEY),
         hostname: window.location.hostname,
         builderPreview: window.location.hostname.includes("builder"),
       };
@@ -46,7 +46,7 @@ export default function SupabaseDiagnostics() {
       let rpcTest = { success: false, message: "", error: {} };
       try {
         const { data, error } = await supabase.rpc("secure_place_order", {
-          p_buyer_id: null,
+          p_customer_actor_id: null,
           p_item_id: 0,
           p_sme_id: null,
           p_store_id: null,

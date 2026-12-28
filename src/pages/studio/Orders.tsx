@@ -17,8 +17,7 @@ const statusColors: Record<string, string> = {
 
 interface OrderRow {
   id: number;
-  buyer_id: string | null;
-  total_price: number | null;
+  grand_total: number | null;
   status: string | null;
   created_at: string;
   hive_catalogue: { product_name: string | null } | null;
@@ -48,7 +47,7 @@ const Orders = () => {
 
       const { data, error } = await supabase
         .from("orders")
-        .select("id, buyer_id, total_price, status, created_at, hive_catalogue!orders_item_id_fkey(product_name)")
+        .select("id, grand_total, status, created_at, hive_catalogue!orders_item_id_fkey(product_name)")
         .eq("sme_id", store.id)
         .order("created_at", { ascending: false })
         .limit(50);
@@ -125,7 +124,7 @@ const Orders = () => {
                       className="border-b border-border/30 last:border-0 hover:bg-secondary/20">
                       <td className="px-5 py-4 text-sm font-mono font-semibold text-primary">HV-{String(order.id).padStart(6, "0")}</td>
                       <td className="px-5 py-4 text-sm text-foreground truncate max-w-[200px]">{order.hive_catalogue?.product_name || "—"}</td>
-                      <td className="px-5 py-4 text-sm text-right font-semibold text-foreground">ZMW {(order.total_price || 0).toLocaleString()}</td>
+                      <td className="px-5 py-4 text-sm text-right font-semibold text-foreground">ZMW {(order.grand_total || 0).toLocaleString()}</td>
                       <td className="px-5 py-4 text-center">
                         <span className={`text-[10px] font-bold px-2.5 py-1 rounded-full capitalize ${statusColors[order.status || "pending"] || statusColors.pending}`}>
                           {order.status || "pending"}

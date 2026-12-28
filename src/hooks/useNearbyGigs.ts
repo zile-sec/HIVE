@@ -51,7 +51,7 @@ export function useNearbyGigs({
         .select(
           `
           id,
-          total_price as payout,
+          grand_total as payout,
           status,
           created_at,
           pickup_lat,
@@ -77,8 +77,8 @@ export function useNearbyGigs({
         // Use direct coordinates if available in orders table
         let pickupLat = order.pickup_lat;
         let pickupLng = order.pickup_lng;
-        let dropoffLat = order.dropoff_lat;
-        let dropoffLng = order.dropoff_lng;
+        const dropoffLat = order.dropoff_lat;
+        const dropoffLng = order.dropoff_lng;
 
         // Fallback to node location for pickup if coordinates not set
         if (!pickupLat && !pickupLng && order.hive_nodes) {

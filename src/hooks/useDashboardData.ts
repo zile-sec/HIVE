@@ -49,7 +49,7 @@ export const useDashboardData = (): DashboardData => {
         // Fetch recent orders for this SME
         const { data: ordersData, error: ordersError } = await supabase
           .from("orders")
-          .select("id, total_price, customer_phone, status, created_at")
+          .select("id, grand_total, customer_phone, status, created_at")
           .eq("sme_id", smeId)
           .order("created_at", { ascending: false })
           .limit(5);
@@ -63,7 +63,7 @@ export const useDashboardData = (): DashboardData => {
         // Fetch all orders for count and revenue
         const { data: allOrdersData, error: allOrdersError } = await supabase
           .from("orders")
-          .select("id, total_price")
+          .select("id, grand_total")
           .eq("sme_id", smeId);
 
         if (allOrdersError) {
@@ -71,7 +71,7 @@ export const useDashboardData = (): DashboardData => {
         }
 
         const allOrders = allOrdersData ?? [];
-        const totalRevenue = allOrders.reduce((sum, o) => sum + Number(o.total_price || 0), 0);
+        const totalRevenue = allOrders.reduce((sum, o) => sum + Number(o.grand_total || 0), 0);
 
         // Count unique active customers (by phone)
         const uniqueCustomers = new Set();
@@ -103,7 +103,7 @@ export const useDashboardData = (): DashboardData => {
           recentOrders: orders.map((o: any) => ({
             id: o.id || "N/A",
             customer_name: o.customer_phone || "Customer",
-            total: Number(o.total_price || 0),
+            total: Number(o.grand_total || 0),
             status: o.status || "Pending",
             created_at: o.created_at,
           })),

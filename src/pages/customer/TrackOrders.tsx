@@ -15,7 +15,7 @@ const stepLabels = ["Order Placed", "Confirmed", "Shipped", "Out for Delivery", 
 
 interface Order {
   id: number;
-  total_price: number;
+  grand_total: number;
   status: string;
   created_at: string;
   runner_id: string;
@@ -78,18 +78,17 @@ const TrackOrders = () => {
             }
           }
 
-          // Query: orders where buyer_id matches OR customer_actor_id matches
+          // Query: orders where customer_actor_id matches
           let query = supabase
             .from("orders")
-            .select("id, total_price, status, created_at, runner_id, otp_code, hive_catalogue!orders_item_id_fkey(product_name)")
+            .select("id, grand_total, status, created_at, runner_id, otp_code, hive_catalogue!orders_item_id_fkey(product_name)")
             .neq("status", "delivered")
             .neq("status", "cancelled");
 
-          // Add OR condition if we found a customer actor ID
           if (customerActorId) {
-            query = query.or(`buyer_id.eq.${user.id},customer_actor_id.eq.${customerActorId}`);
+            query = query.eq("customer_actor_id", customerActorId);
           } else {
-            query = query.eq("buyer_id", user.id);
+            query = query.eq("customer_actor_id", user.id);
           }
 
           const { data, error: queryError } = await query.order("created_at", { ascending: false }).limit(20);
@@ -403,7 +402,7 @@ const TrackOrders = () => {
                       </div>
                       <div className="text-right">
                         <span className="text-sm font-bold" style={{ color: "#D4A574" }}>
-                          ZMW {order.total_price || 0}
+                          ZMW {order.grand_total || 0}
                         </span>
                         <div
                           className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-bold ml-2 mt-1"

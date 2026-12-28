@@ -8,7 +8,7 @@ export interface BountyOrder {
   id: number;
   lat: number;
   lng: number;
-  total_price: number | null;
+  grand_total: number | null;
   status: string | null;
 }
 
@@ -83,7 +83,7 @@ const BountyMap = ({
               lat={bounty.lat}
               lng={bounty.lng}
               isPulsing={bounty.id === selectedOrderId}
-              label={`⚡ ZMW ${bounty.total_price || 0}`}
+              label={`⚡ ZMW ${bounty.grand_total || 0}`}
             />
           </div>
         ))}

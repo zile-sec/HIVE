@@ -3,7 +3,7 @@ import { haversineDistance } from "./haversineDistance";
 export interface OrderClusterItem {
   id: number;
   sme_id: number | null;
-  total_price: number | null;
+  grand_total: number | null;
   status: string | null;
 }
 
@@ -64,7 +64,7 @@ export function clusterOrders(
 
       // Find if this dropoff is near any existing cluster
       let found = false;
-      for (let cluster of dropoffClusters) {
+      for (const cluster of dropoffClusters) {
         const ref = deliveryLocationEstimates.get(cluster[0].id);
         if (ref) {
           const dist = haversineDistance(orderLoc.lat, orderLoc.lng, ref.lat, ref.lng);
@@ -91,7 +91,7 @@ export function clusterOrders(
         loc: deliveryLocationEstimates.get(order.id) || { lat: 0, lng: 0 },
       }));
 
-      const totalEstimate = dropoffGroup.reduce((sum, o) => sum + (o.total_price || 0), 0);
+      const totalEstimate = dropoffGroup.reduce((sum, o) => sum + (o.grand_total || 0), 0);
 
       batches.push({
         clusterId,

@@ -67,7 +67,7 @@ const RetailerStudioDashboard = () => {
     if (!profile?.id) return;
     const { data: ordersData } = await supabase
       .from("orders")
-      .select("total_price, created_at")
+      .select("grand_total, created_at")
       .eq("sme_id", profile.id)
       .order("created_at", { ascending: true });
 
@@ -77,7 +77,7 @@ const RetailerStudioDashboard = () => {
       ordersData.forEach((order: any) => {
         const date = new Date(order.created_at);
         const month = date.toLocaleDateString("en-US", { month: "short", year: "2-digit" });
-        monthMap[month] = (monthMap[month] || 0) + Number(order.total_price || 0);
+        monthMap[month] = (monthMap[month] || 0) + Number(order.grand_total || 0);
       });
 
       const data = Object.entries(monthMap).map(([month, revenue]) => ({ month, revenue }));

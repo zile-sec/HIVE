@@ -1,5 +1,5 @@
 import { useEffect, useState, useRef } from "react";
-import { useParams } from "react-router-dom";
+import { useParams, useSearchParams } from "react-router-dom";
 import { motion } from "framer-motion";
 import { Phone, Clock, MapPin } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
@@ -34,6 +34,8 @@ interface OrderWithDetails extends Order {
 
 const OrderTracking = () => {
   const { order_id } = useParams<{ order_id: string }>();
+  const [searchParams] = useSearchParams();
+  const guestToken = searchParams.get("token");
   const mapRef = useRef<MapRef>(null);
   const [order, setOrder] = useState<OrderWithDetails | null>(null);
   const [riderLocation, setRiderLocation] = useState<{ lat: number; long: number } | null>(null);
@@ -51,23 +53,43 @@ const OrderTracking = () => {
     const fetchOrder = async () => {
       setLoading(true);
       try {
-        const { data, error } = await supabase
-          .from("orders")
-          .select(`
-            id,
-            assigned_runner_id,
-            node_id,
-            status,
-            created_at
-          `)
-          .eq("id", parseInt(order_id))
-          .single();
+        let data: any = null;
 
-        if (error) throw error;
-        if (!data) {
-          toast.error("Order not found");
-          setLoading(false);
-          return;
+        if (guestToken) {
+          // Guest user: use secure RPC with tracking token
+          const { data: rpcData, error } = await supabase.rpc("get_secure_guest_order", {
+            p_order_id: parseInt(order_id),
+            p_tracking_token: guestToken,
+          });
+
+          if (error) throw error;
+          if (!rpcData || rpcData.length === 0) {
+            toast.error("Order not found or invalid tracking token");
+            setLoading(false);
+            return;
+          }
+          data = rpcData[0];
+        } else {
+          // Authenticated user: direct SELECT (RLS permits via buyer_can_read_own_orders)
+          const { data: directData, error } = await supabase
+            .from("orders")
+            .select(`
+              id,
+              assigned_runner_id,
+              node_id,
+              status,
+              created_at
+            `)
+            .eq("id", parseInt(order_id))
+            .single();
+
+          if (error) throw error;
+          if (!directData) {
+            toast.error("Order not found");
+            setLoading(false);
+            return;
+          }
+          data = directData;
         }
 
         const { data: nodeData } = await supabase
@@ -116,7 +138,7 @@ const OrderTracking = () => {
     };
 
     fetchOrder();
-  }, [order_id]);
+  }, [order_id, guestToken]);
 
   useEffect(() => {
     if (!order?.assigned_runner_id) return;
